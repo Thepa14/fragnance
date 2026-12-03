@@ -28,8 +28,21 @@
         <span id="perfume-brand"></span>
         <span id="perfume-name">Visez un flacon</span>
       </div>
-      <button id="btn-settings" class="icon-btn" aria-label="Réglages">⚙︎</button>
+      <div class="top-actions">
+        <button id="btn-search" class="icon-btn" aria-label="Rechercher un parfum">🔍</button>
+        <button id="btn-settings" class="icon-btn" aria-label="Réglages">⚙︎</button>
+      </div>
     </header>
+
+    <!-- Recherche par nom (gratuite, hors-ligne) -->
+    <section id="search" hidden>
+      <div class="search-bar">
+        <input id="search-input" type="search" placeholder="Nom ou marque du parfum…" autocomplete="off"
+               autocapitalize="off" spellcheck="false" enterkeyhint="search" />
+        <button id="search-close" class="ghost-btn" aria-label="Fermer">Annuler</button>
+      </div>
+      <ul id="search-results"></ul>
+    </section>
 
     <div id="status"><span class="dot"></span><span id="status-text">Démarrage…</span></div>
 
@@ -57,7 +70,8 @@
         <h2>Réglages</h2>
         <p class="hint">
           Avec une clé API Claude, l'app reconnaît <b>n'importe quel parfum</b> et en donne la pyramide olfactive.
-          Sans clé, elle lit l'étiquette (OCR) et cherche dans la base locale (~45 parfums).
+          Sans clé, c'est gratuit : elle lit l'étiquette et cherche dans sa base de ~26 000 parfums,
+          et vous pouvez aussi chercher un parfum par son nom avec 🔍.
         </p>
         <label>Clé API Anthropic
           <input id="api-key" type="password" autocomplete="off" placeholder="sk-ant-…" />

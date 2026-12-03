@@ -108,6 +108,25 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .panel-empty { color: var(--muted); text-align: center; padding: 26px 0; }
 .panel-meta { color: var(--muted); font-size: 12px; text-align: center; margin-top: 18px; }
 
+/* ---------- Recherche ---------- */
+.top-actions { display: flex; gap: 8px; flex: none; }
+#search { position: absolute; inset: 0; z-index: 5; background: rgba(18,17,20,.94);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  padding: calc(var(--safe-t) + 12px) 16px 16px; display: flex; flex-direction: column; }
+#search[hidden] { display: none; }
+.search-bar { display: flex; gap: 10px; align-items: center; }
+#search-input { flex: 1; min-width: 0; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line);
+  background: #151417; color: var(--text); font-size: 16px; }
+.ghost-btn { background: none; border: 0; color: var(--gold); font-size: 15px; cursor: pointer; padding: 8px 2px; }
+#search-results { list-style: none; margin: 12px 0 0; padding: 0; overflow-y: auto; }
+#search-results li { padding: 12px 6px; border-bottom: 1px solid var(--line); cursor: pointer; }
+#search-results li:active { background: rgba(255,255,255,.05); }
+#search-results .b { display: block; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
+#search-results .n { display: block; font: 600 17px Georgia, serif; margin-top: 2px; }
+#search-results .s { display: block; font-size: 12px; color: var(--muted); margin-top: 3px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#search-results .empty { color: var(--muted); cursor: default; border: 0; }
+
 /* ---------- Réglages ---------- */
 dialog { border: 1px solid var(--line); border-radius: 16px; background: var(--panel); color: var(--text);
   width: min(92vw, 420px); padding: 18px; }

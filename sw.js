@@ -1,7 +1,7 @@
 // Service worker minimal : réseau d'abord, cache en secours (l'app s'ouvre hors-ligne).
-const CACHE = 'fragnance-v1';
+const CACHE = 'fragnance-v2';
 const SHELL = ['./', 'index.html', 'css/style.css', 'js/app.js', 'js/detector.js', 'js/identify.js',
-  'js/notes.js', 'js/perfumes.js', 'js/tracker.js', 'manifest.webmanifest', 'icons/icon.svg'];
+  'js/notes.js', 'js/perfumes.js', 'js/tracker.js', 'js/bigdb.js', 'manifest.webmanifest', 'icons/icon.svg'];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))));
 self.addEventListener('activate', (e) => e.waitUntil(

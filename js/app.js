@@ -1,5 +1,5 @@
 import { BottleDetector } from './detector.js';
-import { identifyWithClaude, identifyWithOcr } from './identify.js';
+import { identifyWithClaude, identifyWithOcr, searchAll, loadBigDb } from './identify.js';
 import { noteVisual, LAYER_LABELS, LAYER_COLORS } from './notes.js';
 
 const $ = (id) => document.getElementById(id);
@@ -187,7 +187,7 @@ async function scan(manual = false) {
   } else {
     setStatus(state.settings.apiKey
       ? 'Parfum non reconnu — rapprochez-vous de l\'étiquette'
-      : 'Non trouvé dans la base locale — ajoutez une clé API ⚙︎', manual ? 'err' : '', 4000);
+      : 'Étiquette illisible — essayez la recherche 🔍', manual ? 'err' : '', 4000);
   }
 }
 
@@ -454,6 +454,59 @@ $('settings').addEventListener('close', () => {
   setStatus(state.settings.apiKey ? 'Clé enregistrée — reconnaissance complète' : 'Mode base locale', 'ok', 2500);
 });
 
+// ------------------------------------------------------------ recherche
+const searchEl = $('search');
+const searchInput = $('search-input');
+const searchResults = $('search-results');
+let searchFound = [];
+
+function openSearch() {
+  searchEl.hidden = false;
+  togglePanel(false);
+  searchInput.value = '';
+  searchResults.innerHTML = '<li class="empty">Chargement de la base…</li>';
+  searchInput.focus();
+  loadBigDb().then(() => renderSearch()).catch(() => {
+    searchResults.innerHTML = '<li class="empty">Base indisponible hors connexion.</li>';
+  });
+}
+
+function closeSearch() { searchEl.hidden = true; searchInput.blur(); }
+
+function renderSearch() {
+  const q = searchInput.value;
+  if (!q.trim()) {
+    searchResults.innerHTML = '<li class="empty">Tapez le nom ou la marque, par ex. « Sauvage » ou « Chanel N°5 ».</li>';
+    return;
+  }
+  searchFound = searchAll(q, 12);
+  if (!searchFound.length) { searchResults.innerHTML = '<li class="empty">Aucun parfum trouvé.</li>'; return; }
+  searchResults.innerHTML = searchFound.map((p, i) => {
+    const preview = [...p.notes.top, ...p.notes.heart, ...p.notes.base]
+      .sort((a, b) => b.intensity - a.intensity).slice(0, 5).map((n) => n.name).join(', ');
+    return `<li data-i="${i}"><span class="b">${escapeHTML(p.brand)}</span>`
+      + `<span class="n">${escapeHTML(p.name)}</span><span class="s">${escapeHTML(preview)}</span></li>`;
+  }).join('');
+}
+
+searchInput.addEventListener('input', renderSearch);
+searchResults.addEventListener('click', (e) => {
+  const li = e.target.closest('li[data-i]');
+  if (!li) return;
+  const p = searchFound[Number(li.dataset.i)];
+  closeSearch();
+  clearPerfume();
+  // Le flacon devant la caméra devient l'ancre des carrés.
+  if (!detector.box && sourceReady()) {
+    const { w: sw, h: sh } = sourceSize();
+    detector.anchor(state.source, sw, sh, toSource(defaultScreenBox()));
+  }
+  showPerfume({ ...p, source: p.source + ' (recherche)' });
+  setStatus(`${p.source} · ${countNotes(p)} notes`, 'ok', 3000);
+});
+$('search-close').addEventListener('click', closeSearch);
+$('btn-search').addEventListener('click', openSearch);
+
 // ------------------------------------------------------------- événements
 $('btn-settings').addEventListener('click', openSettings);
 $('btn-panel').addEventListener('click', () => togglePanel());
@@ -502,5 +555,7 @@ window.fragnance = { state, showPerfume, scan, detector };
     console.warn(e);
     setStatus('Détecteur indisponible — utilisez le viseur', 'err', 3000);
   }
+  // Prépare la grande base hors-ligne pour les scans sans clé et la recherche.
+  loadBigDb().catch((e) => console.warn('Base locale :', e));
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

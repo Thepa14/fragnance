@@ -3,6 +3,11 @@
 // clé contenue dans le nom de la note gagne, donc les plus spécifiques sont en premier.
 
 const N = [
+  // Fleurs d'arbres fruitiers : à tester avant le fruit lui-même.
+  ['fleur d\'oranger', '🌸', '#f8ead0'], ['orange blossom', '🌸', '#f8ead0'], ['fleur de cerisier', '🌸', '#f6c6d6'],
+  ['fleur de pommier', '🌸', '#f6d6dc'], ['fleur de pecher', '🌸', '#f8cdbf'], ['fleur d\'amandier', '🌸', '#f6e2e2'],
+  ['fleur de citronnier', '🌼', '#f7f0c0'], ['fleur de tabac', '🌼', '#d9b77a'], ['fleur de vanille', '🌼', '#f3e3b8'],
+  ['fleur de tilleul', '🌼', '#e9eeb0'], ['fleur de poirier', '🌸', '#f2ecd8'],
   // Agrumes
   ['bergamot', '🍋', '#d6e36a'], ['citron vert', '🍋‍🟩', '#9ccf4a'], ['lime', '🍋‍🟩', '#9ccf4a'],
   ['citron', '🍋', '#f3e04f'], ['lemon', '🍋', '#f3e04f'], ['pamplemousse', '🍊', '#f4907a'],

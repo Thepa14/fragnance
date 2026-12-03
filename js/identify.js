@@ -1,9 +1,11 @@
 // Identification du parfum à partir d'une image du flacon.
 //  1. Avec une clé API : Claude (vision) reconnaît le flacon et renvoie la pyramide olfactive.
-//  2. Sans clé : OCR de l'étiquette (Tesseract.js) + recherche dans la base locale.
+//  2. Sans clé : OCR de l'étiquette (Tesseract.js) + recherche dans les bases locales
+//     (base choisie à la main avec intensités soignées, puis grande base Parfumo).
 
 import { PERFUMES } from './perfumes.js';
 import { normalize } from './notes.js';
+import { loadBigDb, matchText as matchBig, search as searchBig } from './bigdb.js';
 
 const SDK_URL = 'https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.9.0/+esm';
 const TESSERACT_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@6.0.1/dist/tesseract.min.js';
@@ -159,16 +161,20 @@ export function matchText(rawText) {
   let best = null;
   let bestScore = 0;
   for (const p of PERFUMES) {
+    const brand = normalize(p.brand);
     let score = 0;
+    let nameHit = false; // la marque seule ne suffit pas (« Paco Rabanne » ≠ « 1 Million »)
     for (const kw of p.keywords) {
       const k = normalize(kw);
+      let hit = false;
       if (k.includes(' ') || k.length <= 3) {
-        if (text.includes(k.length <= 3 ? ` ${k.trim()} ` : k)) score += 1;
+        if (text.includes(k.length <= 3 ? ` ${k.trim()} ` : k)) { score += 1; hit = true; }
       } else if (words.some((w) => w === k || (k.length >= 5 && lev(w, k) <= 1))) {
-        score += k.length >= 6 ? 1.5 : 1;
+        score += k.length >= 6 ? 1.5 : 1; hit = true;
       }
+      if (hit && !brand.includes(k.trim())) nameHit = true;
     }
-    if (score > bestScore) { bestScore = score; best = p; }
+    if (nameHit && score > bestScore) { bestScore = score; best = p; }
   }
   return bestScore >= 1.5 ? best : null;
 }
@@ -190,20 +196,34 @@ function prepare(canvas, deg) {
   return c;
 }
 
+const curated = (p) => ({ brand: p.brand, name: p.name, confidence: 0.7, source: 'Base locale', notes: p.notes });
+
 export async function identifyWithOcr(canvas) {
-  const worker = await getWorker();
+  const [worker] = await Promise.all([getWorker(), loadBigDb().catch((e) => console.warn(e))]);
   let all = '';
   // Les étiquettes sont souvent penchées : on essaie plusieurs angles.
   for (const deg of [0, -18, 18, -35, 35]) {
     const { data } = await worker.recognize(prepare(canvas, deg));
     all += '\n' + (data.text || '');
     const p = matchText(all);
-    if (p) {
-      return {
-        match: { brand: p.brand, name: p.name, confidence: 0.6, source: 'Base locale', notes: p.notes },
-        text: all,
-      };
-    }
+    if (p) return { match: curated(p), text: all };
+    const big = matchBig(all);
+    if (big) return { match: big, text: all };
   }
   return { match: null, text: all };
 }
+
+/** Recherche par nom (saisie manuelle) dans les deux bases. */
+export function searchAll(query, limit = 8) {
+  const q = normalize(query).split(/\s+/).filter(Boolean);
+  if (!q.length) return [];
+  const mine = PERFUMES.filter((p) => {
+    const hay = normalize(`${p.brand} ${p.name} ${p.keywords.join(' ')}`);
+    return q.every((w) => hay.includes(w));
+  }).map(curated);
+  const seen = new Set(mine.map((p) => normalize(p.brand + p.name)));
+  const big = searchBig(query, limit).filter((p) => !seen.has(normalize(p.brand + p.name)));
+  return [...mine, ...big].slice(0, limit);
+}
+
+export { loadBigDb };

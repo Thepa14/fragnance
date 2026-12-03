@@ -8,6 +8,8 @@ donne son intensité de 1 à 10). Les carrés suivent le flacon quand vous bouge
 - **Notes de tête** au-dessus du flacon, **notes de cœur** sur les côtés, **notes de fond** en dessous.
 - Le bouton ☰ ouvre la pyramide complète (tête / cœur / fond), façon fiche parfum.
 - Le bouton 🖼 permet d'importer une photo au lieu de filmer.
+- Le bouton 🔍 permet de chercher un parfum par son nom (gratuit, hors-ligne) : ses notes
+  s'affichent alors autour du flacon filmé.
 
 ## Comment ça marche
 
@@ -16,10 +18,36 @@ donne son intensité de 1 à 10). Les carrés suivent le flacon quand vous bouge
 | Caméra | `getUserMedia` (caméra arrière), plein écran |
 | Localiser le flacon en direct | TensorFlow.js + COCO-SSD (classe « bottle ») **et** un suivi par motif maison (`js/tracker.js`) pour les flacons atypiques que COCO ne reconnaît pas |
 | Déclenchement | scan automatique dès que le flacon (ou le téléphone) est stable, ou bouton **Scanner** |
-| Identifier le parfum | **Avec clé API** : Claude (vision) reconnaît *n'importe quel* parfum, renvoie la pyramide olfactive, l'intensité de chaque note et la position du flacon. **Sans clé** : lecture de l'étiquette (Tesseract.js, plusieurs angles) puis recherche dans la base locale (`js/perfumes.js`, ~50 parfums connus) |
+| Identifier le parfum | **Avec clé API** : Claude (vision) reconnaît *n'importe quel* parfum, renvoie la pyramide olfactive, l'intensité de chaque note et la position du flacon. **Sans clé (gratuit)** : lecture de l'étiquette (Tesseract.js, plusieurs angles) puis recherche dans la base choisie à la main (`js/perfumes.js`, ~50 parfums célèbres) et dans la grande base (`data/perfumes-db.json`, ~26 000 parfums) |
 | Affichage AR | carrés HTML positionnés autour du flacon (placement sans chevauchement), reliés par des pointillés |
 
 Les intensités sont des estimations (présence de la note sur la peau), pas une donnée officielle des marques.
+
+## Mode gratuit : la grande base de parfums
+
+`data/perfumes-db.json` contient ~26 000 parfums (1 280 marques) avec leur pyramide
+tête / cœur / fond, notes traduites en français (97 % des occurrences).
+Elle est générée par `tools/build_db.py` à partir du jeu de données **Parfumo** publié par
+[TidyTuesday](https://github.com/rfordatascience/tidytuesday/tree/main/data/2024/2024-12-10) :
+
+```bash
+python3 tools/build_db.py
+```
+
+Le script écarte les lignes corrompues du jeu de données (notes inventées), les déclinaisons
+qui ne sont pas des parfums (après-rasage, gels douche…), nettoie les noms et traduit les notes
+(`tools/note_fr.py`).
+
+**Intensité des notes.** Parfumo ne donne que la liste des notes, pas leur force. Le script
+l'estime de 1 à 10 à partir de l'étage (tête / cœur / fond), du nombre de notes dans l'étage,
+de la nature de la matière (un oud ou une vanille dominent plus qu'un muguet) et des accords
+principaux du parfum. C'est une approximation : les intensités de la base choisie à la main
+(`js/perfumes.js`) et celles de Claude sont plus justes.
+
+**Limites.** Certains parfums très connus n'ont pas de pyramide dans Parfumo (par ex.
+Sauvage EDT, Baccarat Rouge 540) : ils sont couverts par la base choisie à la main, et on peut
+en ajouter. Les données viennent du site Parfumo ; leur licence n'est pas précisée, elles
+conviennent à un usage personnel mais vérifiez les droits avant une diffusion commerciale.
 
 ## Lancer l'application
 
@@ -58,6 +86,10 @@ js/tracker.js         suivi par corrélation de motif
 js/identify.js        Claude (vision) + OCR de secours
 js/perfumes.js        base locale hors-ligne
 js/notes.js           visuel (emoji + couleur) de chaque note
+js/bigdb.js           grande base : chargement, recherche par nom, lecture d'étiquette
+data/perfumes-db.json grande base hors-ligne (générée)
+tools/build_db.py     génération de la grande base
+tools/note_fr.py      traduction des notes en français
 sw.js, manifest       installation en tant qu'app (PWA)
 ```
 
