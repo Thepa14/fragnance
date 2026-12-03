@@ -282,8 +282,9 @@ function clearPerfume() {
 }
 
 function sizeFor(intensity) {
+  // Taille de base (avant ajustement à la place disponible) : discrète mais lisible.
   const vmin = Math.min(innerWidth, innerHeight);
-  const min = Math.max(38, vmin * 0.1), max = Math.max(76, vmin * 0.25);
+  const min = Math.max(34, vmin * 0.09), max = Math.max(60, vmin * 0.18);
   return Math.round(min + (max - min) * (intensity - 1) / 9);
 }
 
@@ -320,76 +321,81 @@ function buildCards() {
  * Place les carrés autour du flacon : tête au-dessus, cœur sur les côtés, fond en dessous.
  * Puis quelques itérations de relaxation pour éviter les chevauchements et rester à l'écran.
  */
+/**
+ * Disposition en trois zones autour du flacon :
+ *   notes de tête en haut à gauche, notes de cœur à droite (au milieu), notes de fond en bas à gauche.
+ * Chaque zone range ses carrés en lignes (les plus forts d'abord, côté flacon) et tout est réduit
+ * du même facteur jusqu'à ce que les trois zones tiennent à l'écran.
+ */
 function layoutCards(B) {
   const cards = state.cards;
   if (!cards.length) return;
   const vw = innerWidth, vh = innerHeight;
-  const cx = B.x + B.w / 2, cy = B.y + B.h / 2;
-  const margin = 18;
-  const LABEL = 20; // hauteur du nom sous le carré
+  const PAD = 8, GAP = 8, LABEL = 32, LABEL_MAX = 96; // nom sur 2 lignes max
+  const top = 112, bottom = vh - 128;
 
-  // Flacon très grand à l'écran : on réduit un peu les carrés pour qu'ils tiennent.
-  const fill = Math.min(1, (B.w * B.h) / (vw * vh));
-  const shrink = fill > 0.3 ? Math.max(0.8, 1 - (fill - 0.3) * 0.6) : 1;
+  // Colonnes à gauche et à droite du flacon (au moins ~1/3 d'écran, quitte à mordre sur le flacon).
+  const minW = Math.min(140, vw * 0.36);
+  const leftW = Math.min(vw * 0.5, Math.max(minW, B.x - PAD - 10));
+  const rightX = Math.max(vw * 0.5, Math.min(B.x + B.w + 10, vw - PAD - minW));
+  const rightW = vw - PAD - rightX;
+  const cy = Math.min(Math.max(B.y + B.h / 2, top + (bottom - top) * 0.3), bottom - (bottom - top) * 0.3);
+  const zones = {
+    top: { x: PAD, y: top, w: leftW, h: cy - GAP - top, alignX: 'end', alignY: 'center', mid: (top + cy) / 2 },
+    base: { x: PAD, y: cy + GAP, w: leftW, h: bottom - cy - GAP, alignX: 'end', alignY: 'center', mid: (cy + bottom) / 2 },
+    heart: { x: rightX, y: top, w: rightW, h: bottom - top, alignX: 'start', alignY: 'center', mid: cy },
+  };
+  const byLayer = { top: [], heart: [], base: [] };
   for (const c of cards) {
-    const s = Math.round(sizeFor(c.note.intensity) * shrink);
-    if (Math.abs(s - c.size) > 2) { c.size = s; c.el.style.setProperty('--s', s + 'px'); }
+    if (!c.labelW) c.labelW = c.el.querySelector('.label').offsetWidth || 0;
+    byLayer[c.layer].push(c);
+  }
+  for (const l of LAYERS) byLayer[l].sort((a, b) => b.note.intensity - a.note.intensity);
+
+  const cellW = (c, k) => Math.max(sizeFor(c.note.intensity) * k, Math.min(c.labelW, LABEL_MAX));
+  const rowsOf = (list, z, k) => {
+    const rows = [];
+    let row = null;
+    for (const c of list) {
+      const w = cellW(c, k);
+      if (!row || row.w + GAP + w > z.w) { row = { items: [], w: -GAP, h: 0 }; rows.push(row); }
+      row.items.push(c);
+      row.w += GAP + w;
+      row.h = Math.max(row.h, sizeFor(c.note.intensity) * k + LABEL);
+    }
+    return rows;
+  };
+  const heightOf = (rows) => rows.reduce((t, r) => t + r.h, 0) + GAP * Math.max(0, rows.length - 1);
+
+  // Le plus grand facteur (≤ 1) pour lequel tout tient.
+  let k = 1;
+  for (; k > 0.45; k -= 0.05) {
+    const ok = LAYERS.every((l) => {
+      const rows = rowsOf(byLayer[l], zones[l], k);
+      return heightOf(rows) <= zones[l].h && rows.every((r) => r.w <= zones[l].w + 0.5);
+    });
+    if (ok) break;
   }
 
-  const byLayer = { top: [], heart: [], base: [] };
-  cards.forEach((c) => byLayer[c.layer].push(c));
-
-  const place = (c, angDeg) => {
-    const a = angDeg * Math.PI / 180;
-    const rx = B.w / 2 + margin + c.size / 2 + 6;
-    const ry = B.h / 2 + margin + (c.size + LABEL) / 2;
-    c.tx = cx + Math.cos(a) * rx - c.size / 2;
-    c.ty = cy + Math.sin(a) * ry - (c.size + LABEL) / 2;
-  };
-  const spread = (list, a0, a1) => list.forEach((c, i) => place(c, a0 + (i + 0.5) * (a1 - a0) / list.length));
-
-  spread(byLayer.top, -150, -30);
-  const right = byLayer.heart.filter((_, i) => i % 2 === 0);
-  const left = byLayer.heart.filter((_, i) => i % 2 === 1);
-  spread(right, -28, 28);
-  spread(left, 208, 152);
-  spread(byLayer.base, 30, 150);
-
-  // Placement glouton : les notes les plus fortes d'abord, chacune cherche
-  // la place libre la plus proche de sa position idéale (spirale).
-  const top = 116, bottom = vh - 124;
-  const gap = 8;
-  const placed = [];
-  const fits = (x, y, w, h) => {
-    if (x < 6 || y < top || x + w > vw - 6 || y + h > bottom) return false;
-    const bx = Math.min(x + w, B.x + B.w) - Math.max(x, B.x);
-    const by = Math.min(y + h, B.y + B.h) - Math.max(y, B.y);
-    if (bx > w * 0.25 && by > h * 0.25) return false;          // ne pas masquer le flacon
-    for (const r of placed) {
-      if (x < r.x + r.w + gap && x + w + gap > r.x && y < r.y + r.h + gap && y + h + gap > r.y) return false;
-    }
-    return true;
-  };
-  const order = [...cards].sort((a, b) => b.note.intensity - a.note.intensity);
-  for (const c of order) {
-    // Le nom peut être plus large que le carré : on réserve sa place.
-    if (!c.labelW) c.labelW = c.el.querySelector('.label').offsetWidth || 0;
-    const ex = Math.max(0, (c.labelW - c.size) / 2);
-    const w = c.size + ex * 2, h = c.size + LABEL;
-    c.tx -= ex;
-    let best = null;
-    if (fits(c.tx, c.ty, w, h)) best = { x: c.tx, y: c.ty };
-    for (let r = 10; !best && r < 420; r += 10) {
-      const steps = Math.max(12, Math.round(r / 6));
-      for (let k = 0; k < steps; k++) {
-        const a = (k / steps) * Math.PI * 2;
-        const x = c.tx + Math.cos(a) * r, y = c.ty + Math.sin(a) * r;
-        if (fits(x, y, w, h)) { best = { x, y }; break; }
+  for (const l of LAYERS) {
+    const z = zones[l];
+    const rows = rowsOf(byLayer[l], z, k);
+    const H = heightOf(rows);
+    let y = z.alignY === 'end' ? z.y + z.h - H
+      : z.alignY === 'start' ? z.y
+        : Math.min(Math.max(z.mid - H / 2, z.y), z.y + z.h - H);
+    for (const r of rows) {
+      let x = z.alignX === 'end' ? z.x + z.w - r.w : z.x;
+      for (const c of r.items) {
+        const s = Math.round(sizeFor(c.note.intensity) * k);
+        if (s !== c.size) { c.size = s; c.el.style.setProperty('--s', s + 'px'); }
+        const w = cellW(c, k);
+        c.tx = x + (w - s) / 2;
+        c.ty = y + (r.h - LABEL - s) / 2;
+        x += w + GAP;
       }
+      y += r.h + GAP;
     }
-    if (!best) best = { x: Math.min(Math.max(c.tx, 6), vw - w - 6), y: Math.min(Math.max(c.ty, top), bottom - h) };
-    placed.push({ x: best.x, y: best.y, w, h });
-    c.tx = best.x + ex; c.ty = best.y;
   }
 }
 

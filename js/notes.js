@@ -88,7 +88,7 @@ const N = [
 // Photo de chaque note : article Wikipédia (anglais) dont on affiche l'image principale.
 // Même logique que N : la première clé contenue dans le nom de la note gagne.
 const IMG = [
-  ['baies roses', 'Schinus molle'], ['poivre rose', 'Schinus molle'], ['bois de rose', 'Aniba rosodora'], ['mousse de chene', 'Evernia prunastri'], ['notes boisees', 'Wood'], ['notes vertes', 'Leaf'], ['petit-grain', 'Petitgrain'], ['ambrox', 'Ambergris'],
+  ['menthe poivree', 'Mentha × piperita'], ['baies roses', 'Schinus molle'], ['poivre rose', 'Schinus molle'], ['bois de rose', 'Aniba rosodora'], ['mousse de chene', 'Evernia prunastri'], ['notes boisees', 'Wood'], ['notes vertes', 'Leaf'], ['petit-grain', 'Petitgrain'], ['ambrox', 'Ambergris'],
   ['baies rouges', 'Berry'], ['baies sauvages', 'Berry'], ['baies', 'Berry'], ['hesperid', 'Citrus'],
   ['nagarmotha', 'Cyperus rotundus'], ['cypriol', 'Cyperus rotundus'], ['carvi', 'Caraway'], ['verveine', 'Lemon verbena'],
   ['angelique', 'Angelica archangelica'], ['cedrat', 'Citron'], ['chene', 'Oak'], ['immortelle', 'Helichrysum italicum'],
