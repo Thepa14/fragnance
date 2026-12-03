@@ -1,0 +1,99 @@
+// Visuel de chaque note olfactive : emoji + couleur d'ambiance.
+// Les clés sont des fragments normalisés (sans accents, minuscules) ; la première
+// clé contenue dans le nom de la note gagne, donc les plus spécifiques sont en premier.
+
+const N = [
+  // Agrumes
+  ['bergamot', '🍋', '#d6e36a'], ['citron vert', '🍋‍🟩', '#9ccf4a'], ['lime', '🍋‍🟩', '#9ccf4a'],
+  ['citron', '🍋', '#f3e04f'], ['lemon', '🍋', '#f3e04f'], ['pamplemousse', '🍊', '#f4907a'],
+  ['grapefruit', '🍊', '#f4907a'], ['mandarine', '🍊', '#f6a23c'], ['mandarin', '🍊', '#f6a23c'],
+  ['orange', '🍊', '#f6a23c'], ['neroli', '🌼', '#f7e7a8'], ['yuzu', '🍋', '#e9d84a'], ['agrume', '🍋', '#f3e04f'],
+  ['citrus', '🍋', '#f3e04f'], ['petitgrain', '🌿', '#a9c76a'],
+  // Fruits
+  ['framboise', '🍓', '#e2486a'], ['raspberry', '🍓', '#e2486a'], ['fraise', '🍓', '#e8475a'],
+  ['cassis', '🫐', '#5a3a6e'], ['blackcurrant', '🫐', '#5a3a6e'], ['mure', '🫐', '#4b2f58'], ['myrtille', '🫐', '#4a5aa8'],
+  ['cerise', '🍒', '#c4253a'], ['cherry', '🍒', '#c4253a'], ['poire', '🍐', '#c9d667'], ['pear', '🍐', '#c9d667'],
+  ['pomme', '🍏', '#8fcf5a'], ['apple', '🍏', '#8fcf5a'], ['peche', '🍑', '#f6b08a'], ['peach', '🍑', '#f6b08a'],
+  ['abricot', '🍑', '#f5a75c'], ['ananas', '🍍', '#f2c94c'], ['pineapple', '🍍', '#f2c94c'],
+  ['litchi', '🍈', '#f2c6cf'], ['lychee', '🍈', '#f2c6cf'], ['noix de coco', '🥥', '#efe6d8'], ['coco', '🥥', '#efe6d8'],
+  ['melon', '🍈', '#c9e27a'], ['figue', '🟣', '#7b4a6b'], ['fig', '🟣', '#7b4a6b'], ['prune', '🟣', '#6a2f5b'],
+  ['plum', '🟣', '#6a2f5b'], ['mangue', '🥭', '#f7b733'], ['grenade', '🔴', '#b8243c'], ['fruit', '🍑', '#f6a07a'],
+  // Fleurs
+  ['rose', '🌹', '#e46a8a'], ['jasmin', '🌼', '#f7f1c9'], ['jasmine', '🌼', '#f7f1c9'], ['sambac', '🌼', '#f7f1c9'],
+  ['tubereuse', '🤍', '#f3efe2'], ['tuberose', '🤍', '#f3efe2'], ['fleur d\'oranger', '🌸', '#f8ead0'],
+  ['orange blossom', '🌸', '#f8ead0'], ['iris', '🪻', '#8f7bc8'], ['violette', '🪻', '#7a5bb5'], ['violet', '🪻', '#7a5bb5'],
+  ['lavande', '💜', '#9b87d6'], ['lavender', '💜', '#9b87d6'], ['lavandin', '💜', '#9b87d6'],
+  ['muguet', '🔔', '#e9f2da'], ['lily', '🌷', '#f4d9e4'], ['lys', '🌷', '#f4d9e4'], ['pivoine', '🌺', '#ef8fb0'],
+  ['peony', '🌺', '#ef8fb0'], ['magnolia', '🌸', '#f7d8de'], ['ylang', '🌼', '#f3d55b'], ['gardenia', '🤍', '#f2ede0'],
+  ['freesia', '🌷', '#f2b9c9'], ['heliotrope', '🪻', '#b9a0d8'], ['mimosa', '🌼', '#f6d93c'], ['geranium', '🌺', '#e7547a'],
+  ['osmanthus', '🌼', '#f4b55a'], ['frangipan', '🌸', '#f7e0b4'], ['orchid', '🪷', '#c77dbd'], ['orchidee', '🪷', '#c77dbd'],
+  ['cyclamen', '🌸', '#e58bb2'], ['hibiscus', '🌺', '#d8456a'], ['camomille', '🌼', '#f3e7a1'], ['floral', '💐', '#efa8c0'],
+  ['fleur', '💐', '#efa8c0'], ['flower', '💐', '#efa8c0'], ['petale', '🌸', '#f4c0cf'],
+  // Épices
+  ['poivre rose', '🌶️', '#e77a8c'], ['pink pepper', '🌶️', '#e77a8c'], ['poivre', '🌶️', '#4a3a33'], ['pepper', '🌶️', '#4a3a33'],
+  ['cannelle', '🟤', '#a0612f'], ['cinnamon', '🟤', '#a0612f'], ['cardamome', '🫛', '#9bb46a'], ['cardamom', '🫛', '#9bb46a'],
+  ['gingembre', '🫚', '#d9b37a'], ['ginger', '🫚', '#d9b37a'], ['muscade', '🌰', '#8a5a3a'], ['nutmeg', '🌰', '#8a5a3a'],
+  ['clou de girofle', '🟫', '#6a3b23'], ['clove', '🟫', '#6a3b23'], ['safran', '🟧', '#e0712b'], ['saffron', '🟧', '#e0712b'],
+  ['anis', '⭐', '#c9b77e'], ['badiane', '⭐', '#8c5a32'], ['coriandre', '🌿', '#8db35a'], ['coriander', '🌿', '#8db35a'],
+  ['cumin', '🟤', '#a07a3f'], ['genievre', '🫐', '#4b5d7a'], ['juniper', '🫐', '#4b5d7a'], ['epice', '🌶️', '#c0603a'],
+  ['spice', '🌶️', '#c0603a'],
+  // Gourmands
+  ['vanille', '🍦', '#f3e3b8'], ['vanilla', '🍦', '#f3e3b8'], ['tonka', '🌰', '#8a5a3a'], ['caramel', '🍮', '#c98a3c'],
+  ['praline', '🍬', '#c79a6a'], ['chocolat', '🍫', '#5a3420'], ['cacao', '🍫', '#5a3420'], ['cocoa', '🍫', '#5a3420'],
+  ['cafe', '☕', '#5b3a26'], ['coffee', '☕', '#5b3a26'], ['miel', '🍯', '#e3a83a'], ['honey', '🍯', '#e3a83a'],
+  ['amande', '🌰', '#e8cfae'], ['almond', '🌰', '#e8cfae'], ['noisette', '🌰', '#a8743f'], ['hazelnut', '🌰', '#a8743f'],
+  ['sucre', '🍬', '#f4e5e5'], ['sugar', '🍬', '#f4e5e5'], ['barbe a papa', '🍭', '#f6b6d0'], ['lait', '🥛', '#f6f2ea'],
+  ['milk', '🥛', '#f6f2ea'], ['rhum', '🥃', '#a8662e'], ['rum', '🥃', '#a8662e'], ['cognac', '🥃', '#a8662e'],
+  ['whisky', '🥃', '#a8662e'], ['vin', '🍷', '#7a1f35'], ['champagne', '🥂', '#efe0a0'], ['the', '🍵', '#9db77a'], ['tea', '🍵', '#9db77a'],
+  ['matcha', '🍵', '#7fae4f'], ['reglisse', '⚫', '#2a2222'], ['licorice', '⚫', '#2a2222'], ['marron', '🌰', '#7a4a2a'],
+  ['chestnut', '🌰', '#7a4a2a'],
+  // Bois, résines, ambrés
+  ['santal', '🪵', '#c9925a'], ['sandalwood', '🪵', '#c9925a'], ['cedre', '🌲', '#9a6b43'], ['cedar', '🌲', '#9a6b43'],
+  ['vetiver', '🌾', '#7d7a4a'], ['patchouli', '🍂', '#6b4a2e'], ['oud', '🪵', '#4a2c1c'], ['agarwood', '🪵', '#4a2c1c'],
+  ['gaiac', '🪵', '#7a4f30'], ['guaiac', '🪵', '#7a4f30'], ['bouleau', '🌳', '#b8a88a'], ['birch', '🌳', '#b8a88a'],
+  ['cypres', '🌲', '#4f6b4a'], ['cypress', '🌲', '#4f6b4a'], ['pin', '🌲', '#3f6b44'], ['pine', '🌲', '#3f6b44'],
+  ['sapin', '🌲', '#3f6b44'], ['bois', '🪵', '#9a6b43'], ['wood', '🪵', '#9a6b43'], ['ambroxan', '✨', '#e3c9a0'],
+  ['ambrette', '🌱', '#c9b58a'], ['ambre gris', '🐋', '#cdbfa8'], ['ambergris', '🐋', '#cdbfa8'], ['ambre', '🟠', '#d99a3a'],
+  ['amber', '🟠', '#d99a3a'], ['encens', '🕯️', '#9a8f86'], ['incense', '🕯️', '#9a8f86'], ['oliban', '🕯️', '#9a8f86'],
+  ['olibanum', '🕯️', '#9a8f86'], ['myrrhe', '🕯️', '#8a5a3a'], ['labdanum', '🟤', '#7a4a2a'], ['benjoin', '🟤', '#b07a40'],
+  ['benzoin', '🟤', '#b07a40'], ['styrax', '🟤', '#8a5a3a'], ['elemi', '🌿', '#c8d08a'], ['resine', '🟤', '#a86a2f'],
+  ['resin', '🟤', '#a86a2f'], ['baume', '🟤', '#a86a2f'], ['opoponax', '🟤', '#a86a2f'], ['mousse de chene', '🍃', '#6b7a4a'],
+  ['oakmoss', '🍃', '#6b7a4a'], ['mousse', '🍃', '#6b7a4a'], ['moss', '🍃', '#6b7a4a'],
+  // Animaux, musc, cuir
+  ['musc', '☁️', '#e9e4f0'], ['musk', '☁️', '#e9e4f0'], ['cuir', '🧳', '#8a5a3a'], ['leather', '🧳', '#8a5a3a'],
+  ['daim', '🧤', '#b08a6a'], ['suede', '🧤', '#b08a6a'], ['castoreum', '🟤', '#6a4a30'], ['civette', '🟤', '#6a4a30'],
+  ['tabac', '🍂', '#8a5a2e'], ['tobacco', '🍂', '#8a5a2e'],
+  // Verts, aromatiques, frais
+  ['menthe', '🌱', '#6fcf97'], ['mint', '🌱', '#6fcf97'], ['basilic', '🌿', '#5aa05a'], ['basil', '🌿', '#5aa05a'],
+  ['romarin', '🌿', '#6b9a6a'], ['rosemary', '🌿', '#6b9a6a'], ['sauge', '🌿', '#8aa58a'], ['sage', '🌿', '#8aa58a'],
+  ['thym', '🌿', '#7a9a5a'], ['thyme', '🌿', '#7a9a5a'], ['estragon', '🌿', '#7aa05a'], ['armoise', '🌿', '#8a9a7a'],
+  ['galbanum', '🌿', '#6aa04a'], ['feuille de violette', '🍃', '#4f8a4a'], ['violet leaf', '🍃', '#4f8a4a'],
+  ['feuille', '🍃', '#6aa05a'], ['leaf', '🍃', '#6aa05a'], ['herbe', '🌾', '#8ac04a'], ['grass', '🌾', '#8ac04a'],
+  ['the vert', '🍵', '#9db77a'], ['bambou', '🎋', '#8ac06a'], ['figuier', '🌳', '#6a8a4a'], ['concombre', '🥒', '#8ad07a'],
+  ['cucumber', '🥒', '#8ad07a'], ['marin', '🌊', '#5aa8d8'], ['marine', '🌊', '#5aa8d8'], ['aquat', '💧', '#6ac0e0'],
+  ['sel', '🧂', '#e0e8ee'], ['salt', '🧂', '#e0e8ee'], ['ozon', '💨', '#a8d8f0'], ['algue', '🌊', '#4a8a7a'],
+  ['iode', '🌊', '#4a8a9a'], ['menthol', '❄️', '#a8e0f0'], ['frais', '❄️', '#a8e0f0'], ['fresh', '❄️', '#a8e0f0'],
+  ['aldehyde', '✨', '#eef2f6'], ['poudr', '☁️', '#efdfe6'], ['powder', '☁️', '#efdfe6'], ['cachemire', '🧶', '#e6d8c8'],
+  ['cashmere', '🧶', '#e6d8c8'], ['coton', '☁️', '#f2f2f2'], ['cotton', '☁️', '#f2f2f2'], ['lavande', '💜', '#9b87d6'],
+  ['fumee', '💨', '#8a8a8a'], ['smoke', '💨', '#8a8a8a'], ['metal', '⚙️', '#b0b6bc'], ['minéral', '🪨', '#a0a4a8'],
+  ['mineral', '🪨', '#a0a4a8'], ['terre', '🟫', '#6a4a30'], ['earth', '🟫', '#6a4a30'], ['ciste', '🌿', '#8a6a3a'],
+  ['tiare', '🌺', '#f6efe0'], ['davana', '🌿', '#c0a060'], ['akigalawood', '🪵', '#8a6a4a'], ['cashmeran', '🧶', '#e6d8c8'],
+];
+
+const LAYER_COLORS = { top: '#f4d35e', heart: '#ef8fa6', base: '#b98a5e' };
+
+export function normalize(s) {
+  return (s || '').toString().normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+}
+
+/** Renvoie { emoji, color } pour un nom de note (FR ou EN). */
+export function noteVisual(name, layer = 'heart') {
+  const n = normalize(name);
+  for (const [key, emoji, color] of N) {
+    if (n.includes(key)) return { emoji, color };
+  }
+  return { emoji: null, color: LAYER_COLORS[layer] || '#ccc' };
+}
+
+export const LAYER_LABELS = { top: 'Notes de tête', heart: 'Notes de cœur', base: 'Notes de fond' };
+export { LAYER_COLORS };

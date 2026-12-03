@@ -1,0 +1,10 @@
+{
+  "name": "Fragnance — notes de parfum en AR",
+  "short_name": "Fragnance",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1b1a1d",
+  "theme_color": "#1b1a1d",
+  "icons": [{ "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
