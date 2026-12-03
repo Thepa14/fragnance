@@ -322,80 +322,105 @@ function buildCards() {
  * Puis quelques itérations de relaxation pour éviter les chevauchements et rester à l'écran.
  */
 /**
- * Disposition en trois zones autour du flacon :
- *   notes de tête en haut à gauche, notes de cœur à droite (au milieu), notes de fond en bas à gauche.
- * Chaque zone range ses carrés en lignes (les plus forts d'abord, côté flacon) et tout est réduit
- * du même facteur jusqu'à ce que les trois zones tiennent à l'écran.
+ * Disposition « étagères » : chaque famille est une rangée de carrés posée sur un trait,
+ * qui se prolonge en diagonale jusqu'au flacon.
+ *   notes de tête : en haut à gauche ; notes de cœur : à droite ; notes de fond : en bas à gauche.
+ * Tous les carrés sont réduits du même facteur jusqu'à ce que les trois rangées tiennent.
  */
 function layoutCards(B) {
   const cards = state.cards;
   if (!cards.length) return;
   const vw = innerWidth, vh = innerHeight;
-  const PAD = 8, GAP = 8, LABEL = 32, LABEL_MAX = 96; // nom sur 2 lignes max
+  const PAD = 10, GAP = 8, LABEL = 34, LABEL_MAX = 92, RISE = 26; // RISE : hauteur mini de la diagonale
   const top = 112, bottom = vh - 128;
+  const maxRowW = vw * 0.46;
 
-  // Colonnes à gauche et à droite du flacon (au moins ~1/3 d'écran, quitte à mordre sur le flacon).
-  const minW = Math.min(140, vw * 0.36);
-  const leftW = Math.min(vw * 0.5, Math.max(minW, B.x - PAD - 10));
-  const rightX = Math.max(vw * 0.5, Math.min(B.x + B.w + 10, vw - PAD - minW));
-  const rightW = vw - PAD - rightX;
-  const cy = Math.min(Math.max(B.y + B.h / 2, top + (bottom - top) * 0.3), bottom - (bottom - top) * 0.3);
-  const zones = {
-    top: { x: PAD, y: top, w: leftW, h: cy - GAP - top, alignX: 'end', alignY: 'center', mid: (top + cy) / 2 },
-    base: { x: PAD, y: cy + GAP, w: leftW, h: bottom - cy - GAP, alignX: 'end', alignY: 'center', mid: (cy + bottom) / 2 },
-    heart: { x: rightX, y: top, w: rightW, h: bottom - top, alignX: 'start', alignY: 'center', mid: cy },
-  };
   const byLayer = { top: [], heart: [], base: [] };
   for (const c of cards) {
     if (!c.labelW) c.labelW = c.el.querySelector('.label').offsetWidth || 0;
     byLayer[c.layer].push(c);
   }
-  for (const l of LAYERS) byLayer[l].sort((a, b) => b.note.intensity - a.note.intensity);
+  const desc = (a, b) => b.note.intensity - a.note.intensity;
+  for (const l of LAYERS) byLayer[l].sort(desc);           // de la plus forte à la plus faible
 
   const cellW = (c, k) => Math.max(sizeFor(c.note.intensity) * k, Math.min(c.labelW, LABEL_MAX));
-  const rowsOf = (list, z, k) => {
+  // Rangées d'au plus ~la moitié de l'écran ; au-delà, la famille passe sur 2 lignes.
+  const rowsOf = (list, k) => {
     const rows = [];
     let row = null;
     for (const c of list) {
       const w = cellW(c, k);
-      if (!row || row.w + GAP + w > z.w) { row = { items: [], w: -GAP, h: 0 }; rows.push(row); }
+      if (!row || row.w + GAP + w > maxRowW) { row = { items: [], w: -GAP, h: 0 }; rows.push(row); }
       row.items.push(c);
       row.w += GAP + w;
-      row.h = Math.max(row.h, sizeFor(c.note.intensity) * k + LABEL);
+      row.h = Math.max(row.h, sizeFor(c.note.intensity) * k);
+    }
+    // Lignes équilibrées (2 + 2 plutôt que 3 + 1) quand ça tient.
+    if (rows.length > 1) {
+      const per = Math.ceil(list.length / rows.length);
+      const even = [];
+      for (let i = 0; i < list.length; i += per) {
+        const items = list.slice(i, i + per);
+        even.push({ items, w: items.reduce((t, c) => t + cellW(c, k), 0) + GAP * (items.length - 1),
+          h: Math.max(...items.map((c) => sizeFor(c.note.intensity) * k)) });
+      }
+      if (even.length === rows.length && even.every((r) => r.w <= maxRowW)) return even;
     }
     return rows;
   };
-  const heightOf = (rows) => rows.reduce((t, r) => t + r.h, 0) + GAP * Math.max(0, rows.length - 1);
-
-  // Le plus grand facteur (≤ 1) pour lequel tout tient.
+  // Hauteur d'une famille (carrés + noms), posée sur son trait.
+  const blockH = (rows) => rows.reduce((t, r) => t + r.h + LABEL, 0) + (rows.length - 1) * GAP;
+  const fitsK = (k) => {
+    const R = Object.fromEntries(LAYERS.map((l) => [l, rowsOf(byLayer[l], k)]));
+    const h = (l) => (byLayer[l].length ? blockH(R[l]) : 0);
+    const left = h('top') + h('base') + (byLayer.top.length && byLayer.base.length ? RISE * 2 : 0);
+    return left <= bottom - top && h('heart') <= bottom - top
+      && LAYERS.every((l) => R[l].every((r) => r.w <= maxRowW + 0.5));
+  };
   let k = 1;
-  for (; k > 0.45; k -= 0.05) {
-    const ok = LAYERS.every((l) => {
-      const rows = rowsOf(byLayer[l], zones[l], k);
-      return heightOf(rows) <= zones[l].h && rows.every((r) => r.w <= zones[l].w + 0.5);
-    });
-    if (ok) break;
-  }
+  while (k > 0.45 && !fitsK(k)) k -= 0.04;
+  const R = Object.fromEntries(LAYERS.map((l) => [l, rowsOf(byLayer[l], k)]));
+  const H = (l) => blockH(R[l]);
 
+  // Hauteur des traits : près de la partie du flacon concernée. À gauche, tête et fond ne se
+  // chevauchent pas ; le cœur, seul à droite, est libre.
+  const clampY = (y, l) => Math.min(Math.max(y, top + H(l)), bottom);
+  const shelf = {};
+  if (byLayer.top.length) shelf.top = clampY(B.y + B.h * 0.25, 'top');
+  if (byLayer.base.length) {
+    shelf.base = clampY(Math.max(B.y + B.h, (shelf.top ?? top) + RISE * 2 + H('base')), 'base');
+    if (shelf.top !== undefined && shelf.base - H('base') < shelf.top + RISE * 2) {
+      shelf.top = Math.max(top + H('top'), shelf.base - H('base') - RISE * 2);
+    }
+  }
+  if (byLayer.heart.length) shelf.heart = clampY(B.y + B.h * 0.6, 'heart');
+
+  state.shelves = [];
   for (const l of LAYERS) {
-    const z = zones[l];
-    const rows = rowsOf(byLayer[l], z, k);
-    const H = heightOf(rows);
-    let y = z.alignY === 'end' ? z.y + z.h - H
-      : z.alignY === 'start' ? z.y
-        : Math.min(Math.max(z.mid - H / 2, z.y), z.y + z.h - H);
-    for (const r of rows) {
-      let x = z.alignX === 'end' ? z.x + z.w - r.w : z.x;
+    if (!byLayer[l].length) continue;
+    const right = l === 'heart';
+    let y = shelf[l] - H(l);
+    let widest = 0;
+    for (const r of R[l]) {
+      widest = Math.max(widest, r.w);
+      let x = right ? vw - PAD - r.w : PAD;
       for (const c of r.items) {
-        const s = Math.round(sizeFor(c.note.intensity) * k);
-        if (s !== c.size) { c.size = s; c.el.style.setProperty('--s', s + 'px'); }
+        const sz = Math.round(sizeFor(c.note.intensity) * k);
+        if (sz !== c.size) { c.size = sz; c.el.style.setProperty('--s', sz + 'px'); }
         const w = cellW(c, k);
-        c.tx = x + (w - s) / 2;
-        c.ty = y + (r.h - LABEL - s) / 2;
+        c.tx = x + (w - sz) / 2;
+        c.ty = y + r.h - sz; // carrés alignés par le bas, nom dessous
         x += w + GAP;
       }
-      y += r.h + GAP;
+      y += r.h + LABEL + GAP;
     }
+    // Trait : du bord de l'écran au bout de la rangée, puis diagonale jusqu'au flacon.
+    const sy = shelf[l];
+    const end = right ? vw - PAD - widest - 8 : PAD + widest + 8;
+    const ax = right ? Math.max(Math.min(end - 18, B.x + B.w * 0.9), B.x + B.w * 0.5)
+      : Math.min(Math.max(end + 18, B.x + B.w * 0.1), B.x + B.w * 0.5);
+    const ay = { top: B.y + B.h * 0.32, heart: B.y + B.h * 0.5, base: B.y + B.h * 0.72 }[l];
+    state.shelves.push({ layer: l, pts: [[right ? vw : 0, sy], [end, sy], [ax, ay]] });
   }
 }
 
@@ -429,16 +454,17 @@ function render() {
   // Carrés de notes.
   if (state.cards.length) {
     layoutCards(B);
-    let svg = '';
     for (const c of state.cards) {
       c.x += (c.tx - c.x) * 0.2;
       c.y += (c.ty - c.y) * 0.2;
       c.el.style.transform = `translate(${c.x.toFixed(1)}px, ${c.y.toFixed(1)}px)`;
-      // Ligne vers le bord le plus proche du flacon.
-      const mx = c.x + c.size / 2, my = c.y + c.size / 2;
-      const px = Math.min(Math.max(mx, B.x), B.x + B.w), py = Math.min(Math.max(my, B.y), B.y + B.h);
-      svg += `<line x1="${mx.toFixed(1)}" y1="${my.toFixed(1)}" x2="${px.toFixed(1)}" y2="${py.toFixed(1)}"/>`
-        + `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="3"/>`;
+    }
+    // Étagères : trait horizontal sous les carrés + diagonale jusqu'au flacon.
+    let svg = '';
+    for (const sh of state.shelves || []) {
+      const pts = sh.pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
+      const [ax, ay] = sh.pts[sh.pts.length - 1];
+      svg += `<polyline class="halo" points="${pts}"/><polyline class="${sh.layer}" points="${pts}"/><circle cx="${ax.toFixed(1)}" cy="${ay.toFixed(1)}" r="3.5"/>`;
     }
     links.innerHTML = svg;
   }

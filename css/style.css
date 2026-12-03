@@ -22,7 +22,11 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 
 #links { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 #links line { stroke: rgba(255,255,255,.75); stroke-width: 1.5; stroke-dasharray: 3 4; }
-#links circle { fill: #fff; }
+#links circle { fill: #fff; stroke: rgba(0,0,0,.45); stroke-width: 1.5; }
+#links polyline { fill: none; stroke: rgba(255,255,255,.92); stroke-width: 2.5; stroke-linejoin: round;
+  filter: drop-shadow(0 1px 2px rgba(0,0,0,.6)); }
+#links polyline.halo { stroke: rgba(0,0,0,.45); stroke-width: 5.5; filter: none; }
+#links polyline.top { stroke: #f4d35e; } #links polyline.heart { stroke: #ef8fa6; } #links polyline.base { stroke: #d2a679; }
 
 #bottle-frame { position: absolute; border: 2px solid rgba(255,255,255,.85); border-radius: 10px;
   box-shadow: 0 0 0 9999px rgba(0,0,0,.08); pointer-events: none; transition: opacity .3s; }
