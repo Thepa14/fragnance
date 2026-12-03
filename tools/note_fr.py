@@ -2,6 +2,8 @@
 # Les clés sont en minuscules. Une note inconnue garde son nom anglais ;
 # « Calabrian bergamot » est ramenée à « bergamot » si la forme complète est absente.
 
+import re
+
 FR = {
     # Agrumes
     'bergamot': 'Bergamote', 'lemon': 'Citron', 'sicilian lemon': 'Citron de Sicile', 'amalfi lemon': 'Citron d\'Amalfi',
@@ -146,6 +148,34 @@ FR = {
     'tulip': 'Tulipe', 'sunflower': 'Tournesol', 'dandelion': 'Pissenlit', 'lavandin': 'Lavandin', 'kiwi fruit': 'Kiwi',
 }
 
+# Variantes et fautes de frappe de l'export Fragrantica.
+FR.update({
+    'citruses': 'Agrumes', 'woodsy notes': 'Notes boisées', 'vanille': 'Vanille', 'vanila': 'Vanille',
+    'cloves': 'Clou de girofle', 'sea notes': 'Notes marines', 'ambrette (musk mallow)': 'Ambrette',
+    'passionfruit': 'Fruit de la passion', 'cacao': 'Cacao', 'water notes': 'Notes aquatiques',
+    'watery notes': 'Notes aquatiques', 'myrhh': 'Myrrhe', 'sandalowood': 'Santal', 'pomelo': 'Pomelo',
+    'vetyver': 'Vétiver', 'sea water': 'Eau de mer', 'teak wood': 'Teck', 'wormwood': 'Absinthe',
+    'marigold': 'Souci', 'pine tree': 'Pin', 'white cedar extract': 'Cèdre blanc', 'hiacynth': 'Jacinthe',
+    'solar notes': 'Notes solaires', 'carrot seeds': 'Graines de carotte', 'herbal notes': 'Notes herbacées',
+    'cacao pod': 'Cabosse de cacao', 'rose petals': 'Pétales de rose', 'rose de mai': 'Rose de mai',
+    'seaweed': 'Algues', 'white wood': 'Bois blanc', 'lime (linden) blossom': 'Tilleul',
+    'mastic or lentisque': 'Lentisque', 'carambola (star fruit)': 'Carambole', 'grapes': 'Raisin',
+    'dates': 'Datte', 'animal notes': 'Notes animales', 'sorbet': 'Sorbet', 'civetta': 'Civette',
+    'black vanilla husk': 'Gousse de vanille noire', 'rhuburb': 'Rhubarbe', 'coconut nectar': 'Nectar de coco',
+    'metallic notes': 'Notes métalliques', 'palo santo': 'Palo santo', 'ylang ylang': 'Ylang-ylang',
+    'paprika': 'Paprika', 'tobacco blossom': 'Fleur de tabac', 'green accord': 'Accord vert',
+    'rose hip': 'Cynorrhodon', 'pine needles': 'Aiguilles de pin', 'earthy notes': 'Notes terreuses',
+    'hinoki wood': 'Hinoki', 'cedar needles': 'Aiguilles de cèdre', 'cardamon': 'Cardamome',
+    'liquor': 'Liqueur', 'syringa': 'Seringat', 'datura': 'Datura', 'mirabelle': 'Mirabelle',
+    'sesame': 'Sésame', 'wildflowers': 'Fleurs sauvages', 'plum blossom': 'Fleur de prunier',
+    'dew drop': 'Goutte de rosée', 'cashmirwood': 'Bois de cachemire', 'currant buds': 'Bourgeons de cassis',
+    'black locust': 'Robinier', 'pine tree needles': 'Aiguilles de pin', 'grapefruit blossom': 'Fleur de pamplemousse',
+    'pitahaya': 'Pitaya', 'laurels': 'Laurier', 'palmarosa': 'Palmarosa', 'turmeric': 'Curcuma',
+    'ebony wood': 'Ébène', 'amaryllis': 'Amaryllis', 'shiso': 'Shiso', 'copaiba balm': 'Baume de copaïba',
+    'smoky notes': 'Notes fumées', 'tamarind': 'Tamarin', 'cactus': 'Cactus', 'pitosporum': 'Pittosporum',
+    'acácia': 'Acacia', 'palm leaf': 'Feuille de palmier', 'sandalwood': 'Santal',
+})
+
 _PREFIX = [(' absolute', 'Absolu'), (' concrete', 'Concrète'), (' essence', 'Essence'), (' oil', 'Huile'),
            (' accord', 'Accord'), (' leaf', 'Feuille'), (' leaves', 'Feuilles'), (' flower', 'Fleur'), (' bark', 'Écorce')]
 
@@ -157,7 +187,7 @@ def _de(word):
 
 def translate(name):
     """Renvoie le nom français d'une note, ou le nom d'origine s'il est inconnu."""
-    key = name.strip().lower()
+    key = re.sub(r'[-_]+', ' ', name.strip().lower())
     if key in FR:
         return FR[key]
     # « Calabrian bergamot » -> « bergamot », « Madagascar vanilla absolute » -> « vanilla absolute »…

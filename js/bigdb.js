@@ -1,4 +1,4 @@
-// Grande base hors-ligne (~26 000 parfums, générée par tools/build_db.py).
+// Grande base hors-ligne (~40 000 parfums Fragrantica + Parfumo, générée par tools/build_db.py).
 // Chargée à la demande, puis gardée en cache par le service worker.
 //  - matchText(texte lu sur l'étiquette) -> meilleur parfum ou null
 //  - search(saisie de l'utilisateur)      -> liste de suggestions
@@ -38,7 +38,7 @@ function build(raw) {
     // Le nom de la marque répété dans le nom du parfum ne prouve rien (« Paco Rabanne pour Homme »).
     const own = new Set(brandTokens[p[0]]);
     return {
-      id, brandIdx: p[0], name: p[1], conc: p[2], pop: p[3], layers: [p[4], p[5], p[6]],
+      id, brandIdx: p[0], name: p[1], conc: p[2], pop: p[3], layers: [p[4], p[5], p[6]], src: p[7],
       nameTokens, keyTokens: [...new Set(nameTokens.filter((t) => !STOP.has(t) && !own.has(t)))],
     };
   });
@@ -92,7 +92,7 @@ function lev1(a, b) {
 function expandWords(words) {
   const out = new Set(words);
   for (const w of words) {
-    if (w.length < 5 || db.nameIndex.has(w) || db.brandIndex.has(w)) continue;
+    if (w.length < 5 || STOP.has(w) || db.nameIndex.has(w) || db.brandIndex.has(w)) continue;
     for (const len of [w.length - 1, w.length, w.length + 1]) {
       for (const t of db.vocab.get(len) || []) if (t[0] === w[0] && lev1(w, t)) out.add(t);
     }
@@ -147,15 +147,25 @@ function candidates(words, brandsHit, prefix) {
   return ids;
 }
 
+function concOf(words) {
+  if (words.has('extrait')) return 'Extrait';
+  if (words.has('toilette')) return 'EDT';
+  if (words.has('cologne')) return 'EDC';
+  if (words.has('eau') && words.has('parfum')) return 'EDP';
+  return words.has('parfum') ? 'Parfum' : '';
+}
+
 /** Cherche le parfum correspondant au texte de l'étiquette. */
 export function matchText(text) {
   if (!db) return null;
   const words = expandWords(tokenize(text).filter((w) => w.length >= 2));
   const brandsHit = brandsMatched(words);
+  const conc = concOf(words);
   let best = null, bestScore = 0;
   for (const id of candidates(words, brandsHit)) {
     const it = db.items[id];
-    const s = scoreItem(it, words, brandsHit);
+    let s = scoreItem(it, words, brandsHit);
+    if (s && conc && it.conc === conc) s += 0.5; // « Eau de parfum » lu sur l'étiquette
     if (s > bestScore) { bestScore = s; best = it; }
   }
   if (!best) return null;
@@ -164,7 +174,7 @@ export function matchText(text) {
   const nameWeight = best.keyTokens.filter((t) => words.has(t)).reduce((a, t) => a + idf(t), 0);
   if (!brandOk && nameWeight < 9) return null;
   if (brandOk && best.keyTokens.length && nameWeight < 2) return null;
-  return toPerfume(best, 'Base Parfumo');
+  return toPerfume(best);
 }
 
 /** Suggestions pour la recherche manuelle : chaque mot tapé doit se retrouver dans la marque ou le nom. */
@@ -197,7 +207,7 @@ export function search(query, limit = 8) {
     const k = `${it.brandIdx}|${normalize(it.name)}|${it.conc}`;
     if (seen.has(k)) continue;
     seen.add(k);
-    out.push(toPerfume(it, 'Base Parfumo'));
+    out.push(toPerfume(it));
     if (out.length >= limit) break;
   }
   return out;
@@ -211,12 +221,14 @@ function decodeLayer(s) {
   });
 }
 
-function toPerfume(it, source) {
+const SOURCE = { f: 'Base Fragrantica', p: 'Base Parfumo' };
+
+function toPerfume(it) {
   return {
     brand: db.raw.brands[it.brandIdx],
     name: it.conc ? `${it.name} · ${it.conc}` : it.name,
     confidence: 0.6,
-    source,
+    source: SOURCE[it.src] || 'Base hors-ligne',
     notes: { top: decodeLayer(it.layers[0]), heart: decodeLayer(it.layers[1]), base: decodeLayer(it.layers[2]) },
   };
 }

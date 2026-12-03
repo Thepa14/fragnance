@@ -1,7 +1,7 @@
 // Identification du parfum à partir d'une image du flacon.
 //  1. Avec une clé API : Claude (vision) reconnaît le flacon et renvoie la pyramide olfactive.
 //  2. Sans clé : OCR de l'étiquette (Tesseract.js) + recherche dans les bases locales
-//     (base choisie à la main avec intensités soignées, puis grande base Parfumo).
+//     (base choisie à la main avec intensités soignées, puis grande base Fragrantica + Parfumo).
 
 import { PERFUMES } from './perfumes.js';
 import { normalize } from './notes.js';
