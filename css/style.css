@@ -98,6 +98,13 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
   background: var(--panel); border-radius: 18px 18px 0 0; padding: 8px 16px calc(var(--safe-b) + 20px);
   transform: translateY(105%); transition: transform .35s cubic-bezier(.2,.8,.2,1); }
 #panel.open { transform: none; }
+#panel { touch-action: pan-y; overscroll-behavior: contain; z-index: 5; }
+#panel.dragging { transition: none; }
+#panel .panel-head { position: sticky; top: -8px; z-index: 2; background: var(--panel); margin: -8px -16px 0;
+  padding: 10px 16px 4px; touch-action: none; cursor: grab; }
+#panel .panel-head .grab { margin: 2px auto 6px; }
+#panel .panel-close { position: absolute; right: 10px; top: 6px; width: 36px; height: 36px; border-radius: 50%;
+  border: 0; background: rgba(255,255,255,.1); color: #fff; font-size: 17px; line-height: 1; }
 #panel .grab { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 4px auto 10px; }
 .tier h3 { display: flex; align-items: center; gap: 12px; margin: 14px 0 10px; font: 600 13px system-ui;
   letter-spacing: .12em; color: var(--muted); text-transform: uppercase; }

@@ -602,7 +602,39 @@ $('btn-search').addEventListener('click', openSearch);
 // ------------------------------------------------------------- événements
 $('btn-settings').addEventListener('click', openSettings);
 $('btn-panel').addEventListener('click', () => togglePanel());
-panel.addEventListener('click', (e) => { if (e.target.classList.contains('grab')) togglePanel(false); });
+// Fermer la pyramide : bouton ✕, barre du haut, glisser vers le bas, ou toucher l'image derrière.
+$('panel-close').addEventListener('click', () => togglePanel(false));
+panel.querySelector('.grab').addEventListener('click', () => togglePanel(false));
+{
+  let startY = null, dy = 0;
+  panel.addEventListener('touchstart', (e) => {
+    // Glisser depuis le haut du panneau, ou n'importe où quand son contenu est en haut.
+    if (!panel.classList.contains('open')) return;
+    if (panel.scrollTop > 0 && !e.target.closest('.panel-head')) return;
+    startY = e.touches[0].clientY; dy = 0;
+  }, { passive: true });
+  panel.addEventListener('touchmove', (e) => {
+    if (startY === null) return;
+    dy = e.touches[0].clientY - startY;
+    if (dy <= 0) { panel.style.transform = ''; panel.classList.remove('dragging'); return; }
+    panel.classList.add('dragging');
+    panel.style.transform = `translateY(${dy}px)`;
+  }, { passive: true });
+  const end = () => {
+    if (startY === null) return;
+    panel.classList.remove('dragging');
+    panel.style.transform = '';
+    if (dy > 70) togglePanel(false);
+    startY = null;
+  };
+  panel.addEventListener('touchend', end);
+  panel.addEventListener('touchcancel', end);
+}
+$('stage').addEventListener('click', (e) => {
+  if (panel.classList.contains('open') && !panel.contains(e.target) && !e.target.closest('#actions, #topbar, dialog')) {
+    togglePanel(false);
+  }
+});
 scanBtn.addEventListener('click', () => { clearPerfume(); togglePanel(false); scan(true); });
 
 $('file').addEventListener('change', (e) => {
