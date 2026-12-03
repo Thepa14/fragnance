@@ -180,7 +180,7 @@ export function matchText(rawText) {
 }
 
 /** Prépare une version tournée, agrandie et contrastée de l'image pour l'OCR. */
-function prepare(canvas, deg) {
+function prepare(canvas, deg, invert = false) {
   const scale = Math.min(2, 1600 / Math.max(canvas.width, canvas.height));
   const w = canvas.width * scale, h = canvas.height * scale;
   const a = deg * Math.PI / 180;
@@ -191,26 +191,45 @@ function prepare(canvas, deg) {
   const ctx = c.getContext('2d', { willReadFrequently: true });
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
   ctx.translate(W / 2, H / 2); ctx.rotate(a);
-  ctx.filter = 'grayscale(1) contrast(1.6)';
+  // Texte clair sur flacon foncé (très courant) : on inverse pour avoir du noir sur blanc.
+  ctx.filter = invert ? 'grayscale(1) invert(1) contrast(1.6)' : 'grayscale(1) contrast(1.6)';
   ctx.drawImage(canvas, -w / 2, -h / 2, w, h);
   return c;
 }
 
 const curated = (p) => ({ brand: p.brand, name: p.name, confidence: 0.7, source: 'Base locale', notes: p.notes });
 
-export async function identifyWithOcr(canvas) {
-  const [worker] = await Promise.all([getWorker(), loadBigDb().catch((e) => console.warn(e))]);
-  let all = '';
-  // Les étiquettes sont souvent penchées : on essaie plusieurs angles.
-  for (const deg of [0, -18, 18, -35, 35]) {
-    const { data } = await worker.recognize(prepare(canvas, deg));
-    all += '\n' + (data.text || '');
-    const p = matchText(all);
-    if (p) return { match: curated(p), text: all };
-    const big = matchBig(all);
-    if (big) return { match: big, text: all };
+/** Mots lus avec une confiance correcte seulement : le bruit faisait changer le résultat d'un scan à l'autre. */
+function confidentText(data) {
+  if (!data.blocks) return data.text || '';
+  const lines = [];
+  for (const b of data.blocks) for (const p of b.paragraphs || []) for (const l of p.lines || []) {
+    const ws = (l.words || []).filter((w) => w.confidence >= 55).map((w) => w.text);
+    if (ws.length) lines.push(ws.join(' '));
   }
-  return { match: null, text: all };
+  return lines.join('\n');
+}
+
+/**
+ * Lit l'étiquette et cherche le parfum.
+ * `prior` : texte déjà lu sur le même flacon lors des scans précédents. Les lectures s'additionnent,
+ * ce qui rend le résultat bien plus stable qu'une seule photo.
+ */
+export async function identifyWithOcr(canvas, prior = '') {
+  const [worker] = await Promise.all([getWorker(), loadBigDb().catch((e) => console.warn(e))]);
+  let text = '';
+  // Les étiquettes sont souvent penchées, et parfois claires sur fond foncé : plusieurs essais.
+  const passes = [[0, false], [0, true], [-18, false], [18, false], [-18, true], [18, true], [-35, false], [35, false]];
+  for (const [deg, inv] of passes) {
+    const { data } = await worker.recognize(prepare(canvas, deg, inv), {}, { text: true, blocks: true });
+    text += '\n' + confidentText(data);
+    const all = prior + '\n' + text;
+    const p = matchText(all);
+    if (p) return { match: curated(p), text };
+    const big = matchBig(all);
+    if (big) return { match: big, text };
+  }
+  return { match: null, text };
 }
 
 /** Recherche par nom (saisie manuelle) dans les deux bases. */

@@ -1,6 +1,6 @@
 import { BottleDetector } from './detector.js';
 import { identifyWithClaude, identifyWithOcr, searchAll, loadBigDb } from './identify.js';
-import { noteVisual, LAYER_LABELS, LAYER_COLORS } from './notes.js';
+import { noteVisual, noteImageTitle, noteImageUrl, normalize, LAYER_LABELS, LAYER_COLORS } from './notes.js';
 
 const $ = (id) => document.getElementById(id);
 const video = $('video');
@@ -31,6 +31,8 @@ const state = {
   stillSince: 0,          // depuis quand le téléphone ne bouge plus
   cards: [],              // { el, note, layer, size, x, y, tx, ty }
   screenBox: null,        // boîte du flacon lissée à l'écran
+  // Lectures successives du même flacon : texte cumulé + votes par parfum (résultat stable).
+  reading: { n: 0, text: '', votes: new Map(), locked: false },
   settings: {
     apiKey: store.get('apiKey', ''),
     autoScan: store.get('autoScan', true),
@@ -58,7 +60,7 @@ async function startCamera() {
   try {
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: false,
-      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
     });
     video.srcObject = stream;
     await video.play();
@@ -113,7 +115,7 @@ function defaultScreenBox() {
 }
 
 // ------------------------------------------------------- capture d'image
-function captureCanvas(box) {
+function captureCanvas(box, maxSide = 1024) {
   const { w: sw, h: sh } = sourceSize();
   let r = { x: 0, y: 0, w: sw, h: sh };
   if (box) {
@@ -121,7 +123,7 @@ function captureCanvas(box) {
     r.x = Math.max(0, box.x - padX); r.y = Math.max(0, box.y - padY);
     r.w = Math.min(sw - r.x, box.w + padX * 2); r.h = Math.min(sh - r.y, box.h + padY * 2);
   }
-  const scale = Math.min(1, 1024 / Math.max(r.w, r.h));
+  const scale = Math.min(1, maxSide / Math.max(r.w, r.h));
   const c = document.createElement('canvas');
   c.width = Math.round(r.w * scale); c.height = Math.round(r.h * scale);
   c.getContext('2d').drawImage(state.source, r.x, r.y, r.w, r.h, 0, 0, c.width, c.height);
@@ -135,10 +137,12 @@ async function scan(manual = false) {
   state.lastScanAt = performance.now();
   scanBtn.classList.add('busy');
   frameEl.classList.add('scanning');
-  setStatus('Analyse du flacon…', 'busy', 60000);
+  const confirming = !!state.perfume && !manual;
+  setStatus(confirming ? 'Vérification…' : 'Analyse du flacon…', 'busy', 60000);
 
   // Scan manuel sans flacon détecté : on analyse toute l'image.
   const { canvas, rect } = captureCanvas(detector.box);
+  const R = state.reading;
   let result = null;
   let error = null;
   try {
@@ -152,7 +156,10 @@ async function scan(manual = false) {
     }
     if (!result && (!state.settings.apiKey || error)) {
       setStatus('Lecture de l\'étiquette…', 'busy', 60000);
-      const ocr = await identifyWithOcr(canvas);
+      // Plus de pixels pour l'OCR que pour Claude.
+      const big = captureCanvas(detector.box, 1600).canvas;
+      const ocr = await identifyWithOcr(big, R.text);
+      R.text = (R.text + '\n' + ocr.text).slice(-4000);
       result = ocr.match;
     }
   } catch (e) {
@@ -178,8 +185,14 @@ async function scan(manual = false) {
       const { w: sw, h: sh } = sourceSize();
       detector.anchor(state.source, sw, sh, toSource(defaultScreenBox()));
     }
-    showPerfume(result);
-    setStatus(`${result.source} · ${countNotes(result)} notes`, 'ok', 3000);
+    R.n++;
+    const winner = vote(result);
+    if (!state.perfume || winner.key !== keyOf(state.perfume)) showPerfume(winner.perfume);
+    const sure = winner.count >= 2 ? ` · confirmé ${winner.count}×` : '';
+    setStatus(`${state.perfume.source} · ${countNotes(state.perfume)} notes${sure}`, 'ok', 3000);
+  } else if (confirming) {
+    R.n++;
+    setStatus('', '', 0);
   } else if (!manual && ++state.failCount >= 3) {
     setStatus('Aucun parfum reconnu — appuyez sur Scanner', '', 5000);
   } else if (error && state.settings.apiKey) {
@@ -198,13 +211,51 @@ function shortError(e) {
   return m.slice(0, 60);
 }
 
+const keyOf = (p) => normalize(`${p.brand}|${p.name}`);
+
+/**
+ * Ajoute un résultat aux votes du flacon en cours et renvoie le parfum le plus souvent trouvé.
+ * À égalité, le parfum déjà affiché reste : l'écran ne change plus à chaque scan.
+ */
+function vote(p) {
+  const votes = state.reading.votes;
+  const k = keyOf(p);
+  const v = votes.get(k) || { key: k, perfume: p, count: 0 };
+  v.count++;
+  v.perfume = p;
+  votes.set(k, v);
+  const current = state.perfume && votes.get(keyOf(state.perfume));
+  let best = current || v;
+  for (const x of votes.values()) if (x.count > best.count) best = x;
+  return best;
+}
+
+function resetReading() {
+  state.reading = { n: 0, text: '', votes: new Map(), locked: false };
+}
+
 const countNotes = (p) => LAYERS.reduce((n, l) => n + p.notes[l].length, 0);
 
 // ------------------------------------------------------------ affichage
 function tileHTML(note, layer) {
   const v = noteVisual(note.name, layer);
   const inner = v.emoji ? `<span class="emo">${v.emoji}</span>` : `<span class="letter">${escapeHTML(note.name.charAt(0))}</span>`;
-  return { color: v.color, inner: `<span class="bg"></span>${inner}` };
+  const title = noteImageTitle(note.name);
+  const photo = title ? `<img class="photo" alt="" data-wiki="${escapeHTML(title)}" />` : '';
+  return { color: v.color, inner: `<span class="bg"></span>${inner}${photo}` };
+}
+
+/** Remplace l'emoji par la vraie photo dès qu'elle est chargée (sinon l'emoji reste). */
+function loadPhotos(root) {
+  for (const img of root.querySelectorAll('img.photo[data-wiki]')) {
+    const title = img.dataset.wiki;
+    img.removeAttribute('data-wiki');
+    noteImageUrl(title).then((url) => {
+      if (!url) return;
+      img.onload = () => img.closest('.tile')?.classList.add('has-photo');
+      img.src = url;
+    });
+  }
 }
 
 function escapeHTML(s) {
@@ -222,6 +273,7 @@ function showPerfume(p) {
 
 function clearPerfume() {
   state.perfume = null;
+  resetReading();
   $('perfume-brand').textContent = '';
   $('perfume-name').textContent = 'Visez un flacon';
   for (const c of state.cards) c.el.remove();
@@ -253,6 +305,7 @@ function buildCards() {
       el.querySelector('.tile').style.setProperty('--c', t.color);
       el.querySelector('.tile').style.boxShadow = `0 6px 18px rgba(0,0,0,.35), inset 0 0 0 3px ${LAYER_COLORS[layer]}`;
       overlay.appendChild(el);
+      loadPhotos(el);
       const card = {
         el, note, layer, size, index: i, count: notes.length,
         x: start.x + start.w / 2 - size / 2, y: start.y + start.h / 2 - size / 2, tx: 0, ty: 0,
@@ -393,6 +446,11 @@ function render() {
       && state.failCount < 3 && now - state.lastScanAt > 5000) {
     scan(false);
   }
+  // Parfum trouvé : encore 2 lectures pour confirmer (vote), tant que le flacon reste en vue.
+  else if (state.settings.autoScan && state.perfume && !state.reading.locked && state.reading.n < 3
+      && state.source === video && !state.scanning && steady && target && now - state.lastScanAt > 2500) {
+    scan(false);
+  }
 }
 
 // ---------------------------------------------------- boucle de détection
@@ -428,6 +486,7 @@ function renderPanel() {
   html += `<div class="panel-meta">${escapeHTML(p.brand)} — ${escapeHTML(p.name)} · source : ${escapeHTML(p.source)}`
     + `<br>Taille des carrés = intensité de la note (1 à 10)</div>`;
   box.innerHTML = html;
+  loadPhotos(box);
 }
 
 function togglePanel(open = !panel.classList.contains('open')) {
@@ -502,6 +561,7 @@ searchResults.addEventListener('click', (e) => {
     detector.anchor(state.source, sw, sh, toSource(defaultScreenBox()));
   }
   showPerfume({ ...p, source: p.source + ' (recherche)' });
+  state.reading.locked = true; // choisi à la main : les scans automatiques n'y touchent plus
   setStatus(`${p.source} · ${countNotes(p)} notes`, 'ok', 3000);
 });
 $('search-close').addEventListener('click', closeSearch);

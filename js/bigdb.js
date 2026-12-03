@@ -158,7 +158,8 @@ function concOf(words) {
 /** Cherche le parfum correspondant au texte de l'étiquette. */
 export function matchText(text) {
   if (!db) return null;
-  const words = expandWords(tokenize(text).filter((w) => w.length >= 2));
+  // Mots de 1-2 lettres : surtout du bruit d'OCR (« ve », « ay »), sauf les numéros (« n°5 », « 212 »).
+  const words = expandWords(tokenize(text).filter((w) => w.length >= 3 || /\d/.test(w)));
   const brandsHit = brandsMatched(words);
   const conc = concOf(words);
   let best = null, bestScore = 0;

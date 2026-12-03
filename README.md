@@ -55,6 +55,19 @@ les intensités de la base choisie à la main (`js/perfumes.js`) et celles de Cl
 **Usage personnel uniquement.** Ces données sont extraites des sites Fragrantica et Parfumo ;
 elles ne sont pas sous licence libre. Ne diffusez pas l'application publiquement avec cette base.
 
+## Stabilité du scan
+
+Un flacon est lu plusieurs fois : après la première reconnaissance, l'app fait encore deux lectures
+tant que le flacon reste en vue. Le texte lu s'additionne d'une lecture à l'autre et chaque résultat
+compte comme un vote ; le parfum affiché ne change que si un autre en obtient plus. L'OCR ne garde
+que les mots lus avec une bonne confiance et essaie aussi l'image inversée (texte clair sur flacon foncé).
+
+## Photos des notes
+
+Chaque note est illustrée par la photo principale d'un article Wikipédia (`js/notes.js`, ~98 % des
+notes de la base). Les photos sont téléchargées à la première utilisation puis gardées sur le
+téléphone ; sans connexion, l'emoji reste affiché.
+
 ## Lancer l'application
 
 La caméra d'un navigateur mobile n'est accessible qu'en **HTTPS** (ou `localhost`).
@@ -91,7 +104,7 @@ js/detector.js        COCO-SSD + suivi du flacon
 js/tracker.js         suivi par corrélation de motif
 js/identify.js        Claude (vision) + OCR de secours
 js/perfumes.js        base locale hors-ligne
-js/notes.js           visuel (emoji + couleur) de chaque note
+js/notes.js           visuel de chaque note : photo Wikipédia (emoji si hors-ligne) + couleur
 js/bigdb.js           grande base : chargement, recherche par nom, lecture d'étiquette
 data/perfumes-db.json grande base hors-ligne (générée)
 tools/build_db.py     génération de la grande base

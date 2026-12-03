@@ -85,6 +85,132 @@ const N = [
   ['tiare', '🌺', '#f6efe0'], ['davana', '🌿', '#c0a060'], ['akigalawood', '🪵', '#8a6a4a'], ['cashmeran', '🧶', '#e6d8c8'],
 ];
 
+// Photo de chaque note : article Wikipédia (anglais) dont on affiche l'image principale.
+// Même logique que N : la première clé contenue dans le nom de la note gagne.
+const IMG = [
+  ['baies roses', 'Schinus molle'], ['poivre rose', 'Schinus molle'], ['bois de rose', 'Aniba rosodora'], ['mousse de chene', 'Evernia prunastri'], ['notes boisees', 'Wood'], ['notes vertes', 'Leaf'], ['petit-grain', 'Petitgrain'], ['ambrox', 'Ambergris'],
+  ['baies rouges', 'Berry'], ['baies sauvages', 'Berry'], ['baies', 'Berry'], ['hesperid', 'Citrus'],
+  ['nagarmotha', 'Cyperus rotundus'], ['cypriol', 'Cyperus rotundus'], ['carvi', 'Caraway'], ['verveine', 'Lemon verbena'],
+  ['angelique', 'Angelica archangelica'], ['cedrat', 'Citron'], ['chene', 'Oak'], ['immortelle', 'Helichrysum italicum'],
+  ['nectarine', 'Nectarine'], ['tagete', 'Tagetes'], ['souci', 'Calendula officinalis'], ['piment', 'Allspice'],
+  ['mate', 'Yerba mate'], ['eucalyptus', 'Eucalyptus'], ['amyris', 'Amyris balsamifera'], ['ozon', 'Sky'],
+  ['hedione', 'Jasmine'], ['aubepine', 'Crataegus monogyna'], ['lierre', 'Hedera helix'], ['casse', 'Vachellia farnesiana'],
+  ["cire d'abeille", 'Beeswax'], ['foin', 'Hay'], ['myrte', 'Myrtus communis'], ['acajou', 'Mahogany'],
+  ['herbac', 'Herb'], ['aromatique', 'Herb'], ['animal', 'Castoreum'], ['passiflore', 'Passiflora'],
+  ['pois de senteur', 'Sweet pea'], ['musqu', 'Musk'], ['sorbet', 'Sorbet'], ['iso e super', 'Wood'],
+  ['solaire', 'Sunlight'], ['akigalawood', 'Patchouli'], ['fougere', 'Fern'], ['balsam', 'Balsam of Peru'],
+  ['glycine', 'Wisteria'], ['cannabis', 'Cannabis'], ['notes fraiches', 'Water'], ['genet', 'Spartium junceum'],
+  ['orientales', 'Amber'], ['mineral', 'Rock (geology)'], ['goudron', 'Tar'], ['lentisque', 'Pistacia lentiscus'],
+  ['eglantine', 'Rosa canina'], ['sable', 'Sand'], ['fenouil', 'Fennel'], ['chataigne', 'Chestnut'],
+  ['trefle', 'Trifolium'], ['calone', 'Ocean'],
+  ["fleur d'oranger", 'Orange blossom'], ['orange blossom', 'Orange blossom'], ['fleur de cerisier', 'Cherry blossom'],
+  ['fleur de pommier', 'Apple blossom'], ['fleur de pecher', 'Prunus persica'], ["fleur d'amandier", 'Almond'],
+  ['fleur de tabac', 'Nicotiana'], ['fleur de tilleul', 'Tilia'], ['tilleul', 'Tilia'], ['linden', 'Tilia'],
+  ['fleur de vanille', 'Vanilla planifolia'],
+  ['bergamot', 'Bergamot orange'], ['citron vert', 'Key lime'], ['lime', 'Key lime'], ['citron', 'Lemon'],
+  ['lemon', 'Lemon'], ['pamplemousse', 'Grapefruit'], ['grapefruit', 'Grapefruit'], ['mandarine', 'Mandarin orange'],
+  ['mandarin', 'Mandarin orange'], ['tangerine', 'Tangerine'], ['clementine', 'Clementine'], ['neroli', 'Neroli'],
+  ['yuzu', 'Yuzu'], ['petitgrain', 'Petitgrain'], ['kumquat', 'Kumquat'], ['pomelo', 'Pomelo'], ['orange', 'Orange (fruit)'],
+  ['agrume', 'Citrus'], ['citrus', 'Citrus'],
+  ['framboise', 'Raspberry'], ['raspberry', 'Raspberry'], ['fraise', 'Strawberry'], ['strawberry', 'Strawberry'],
+  ['cassis', 'Blackcurrant'], ['blackcurrant', 'Blackcurrant'], ['mure', 'Blackberry'], ['myrtille', 'Blueberry'],
+  ['cerise', 'Cherry'], ['cherry', 'Cherry'], ['poire', 'Pear'], ['pear', 'Pear'], ['pomme', 'Apple'], ['apple', 'Apple'],
+  ['peche', 'Peach'], ['peach', 'Peach'], ['abricot', 'Apricot'], ['ananas', 'Pineapple'], ['pineapple', 'Pineapple'],
+  ['litchi', 'Lychee'], ['lychee', 'Lychee'], ['noix de coco', 'Coconut'], ['coco', 'Coconut'], ['melon', 'Melon'],
+  ['figue', 'Common fig'], ['fig', 'Common fig'], ['prune', 'Plum'], ['plum', 'Plum'], ['mangue', 'Mango'],
+  ['mango', 'Mango'], ['grenade', 'Pomegranate'], ['fruit de la passion', 'Passion fruit'], ['passion', 'Passion fruit'],
+  ['rhubarbe', 'Rhubarb'], ['raisin', 'Grape'], ['banane', 'Banana'], ['goyave', 'Guava'], ['kiwi', 'Kiwifruit'],
+  ['pasteque', 'Watermelon'], ['canneberge', 'Cranberry'], ['groseille', 'Redcurrant'], ['mirabelle', 'Mirabelle plum'],
+  ['coing', 'Quince'], ['datte', 'Date palm'], ['papaye', 'Papaya'], ['carambole', 'Carambola'],
+  ['rose', 'Rose'], ['jasmin', 'Jasmine'], ['jasmine', 'Jasmine'], ['sambac', 'Jasminum sambac'],
+  ['tubereuse', 'Polianthes tuberosa'], ['tuberose', 'Polianthes tuberosa'], ['iris', 'Iris (plant)'],
+  ['violette', 'Viola odorata'], ['violet', 'Viola odorata'], ['lavande', 'Lavandula'], ['lavender', 'Lavandula'],
+  ['lavandin', 'Lavandula'], ['muguet', 'Lily of the valley'], ['lily of the valley', 'Lily of the valley'],
+  ['lily', 'Lilium'], ['lys', 'Lilium'], ['pivoine', 'Peony'], ['peony', 'Peony'], ['magnolia', 'Magnolia'],
+  ['ylang', 'Cananga odorata'], ['gardenia', 'Gardenia jasminoides'], ['freesia', 'Freesia'],
+  ['heliotrope', 'Heliotropium arborescens'], ['mimosa', 'Acacia dealbata'], ['geranium', 'Pelargonium graveolens'],
+  ['osmanthus', 'Osmanthus fragrans'], ['frangipan', 'Plumeria'], ['orchid', 'Orchidaceae'],
+  ['cyclamen', 'Cyclamen'], ['hibiscus', 'Hibiscus'], ['camomille', 'Chamaemelum nobile'], ['tiare', 'Gardenia taitensis'],
+  ['narcisse', 'Narcissus (plant)'], ['jonquille', 'Narcissus jonquilla'], ['jacinthe', 'Hyacinth (plant)'],
+  ['lilas', 'Syringa vulgaris'], ['chevrefeuille', 'Honeysuckle'], ['lotus', 'Nelumbo nucifera'],
+  ['oeillet', 'Dianthus caryophyllus'], ['nenuphar', 'Nymphaeaceae'], ['acacia', 'Acacia'], ['champaca', 'Magnolia champaca'],
+  ['poivre rose', 'Schinus molle'], ['pink pepper', 'Schinus molle'], ['poivre', 'Black pepper'], ['pepper', 'Black pepper'],
+  ['cannelle', 'Cinnamon'], ['cinnamon', 'Cinnamon'], ['cardamome', 'Cardamom'], ['cardamom', 'Cardamom'],
+  ['gingembre', 'Ginger'], ['ginger', 'Ginger'], ['muscade', 'Nutmeg'], ['nutmeg', 'Nutmeg'],
+  ['clou de girofle', 'Clove'], ['clove', 'Clove'], ['safran', 'Saffron'], ['saffron', 'Saffron'],
+  ['badiane', 'Illicium verum'], ['anis', 'Anise'], ['coriandre', 'Coriander'], ['coriander', 'Coriander'],
+  ['cumin', 'Cumin'], ['genievre', 'Juniper berry'], ['juniper', 'Juniper berry'], ['curcuma', 'Turmeric'],
+  ['vanille', 'Vanilla'], ['vanilla', 'Vanilla'], ['tonka', 'Tonka bean'], ['caramel', 'Caramel'],
+  ['praline', 'Praline (nut confection)'], ['chocolat', 'Chocolate'], ['cacao', 'Cocoa bean'], ['cocoa', 'Cocoa bean'],
+  ['cafe', 'Coffee bean'], ['coffee', 'Coffee bean'], ['miel', 'Honey'], ['honey', 'Honey'], ['amande', 'Almond'],
+  ['almond', 'Almond'], ['noisette', 'Hazelnut'], ['hazelnut', 'Hazelnut'], ['pistache', 'Pistachio'],
+  ['sucre', 'Sugar'], ['barbe a papa', 'Cotton candy'], ['lait', 'Milk'], ['milk', 'Milk'], ['creme', 'Cream'],
+  ['rhum', 'Rum'], ['rum', 'Rum'], ['cognac', 'Cognac'], ['whisky', 'Whisky'], ['vin', 'Wine'],
+  ['champagne', 'Champagne'], ['the vert', 'Green tea'], ['the noir', 'Black tea'], ['matcha', 'Matcha'],
+  ['the', 'Tea'], ['tea', 'Tea'], ['reglisse', 'Liquorice'], ['licorice', 'Liquorice'], ['marron', 'Chestnut'],
+  ['chestnut', 'Chestnut'], ['guimauve', 'Marshmallow'], ['meringue', 'Meringue'],
+  ['santal', 'Santalum album'], ['sandalwood', 'Santalum album'], ['cedre', 'Cedrus atlantica'], ['cedar', 'Cedrus atlantica'],
+  ['vetiver', 'Chrysopogon zizanioides'], ['patchouli', 'Patchouli'], ['oud', 'Agarwood'], ['agarwood', 'Agarwood'],
+  ['gaiac', 'Guaiacum officinale'], ['guaiac', 'Guaiacum officinale'], ['bouleau', 'Betula pendula'], ['birch', 'Betula pendula'],
+  ['cypres', 'Cupressus sempervirens'], ['cypress', 'Cupressus sempervirens'], ['aiguilles de pin', 'Pine'],
+  ['sapin', 'Fir'], ['pin', 'Pine'], ['pine', 'Pine'], ['teck', 'Teak'], ['ebene', 'Ebony'], ['hinoki', 'Chamaecyparis obtusa'],
+  ['papyrus', 'Cyperus papyrus'], ['palo santo', 'Bursera graveolens'], ['bambou', 'Bamboo'],
+  ['ambre gris', 'Ambergris'], ['ambergris', 'Ambergris'], ['ambrette', 'Abelmoschus moschatus'], ['ambre', 'Amber'],
+  ['amber', 'Amber'], ['encens', 'Frankincense'], ['incense', 'Frankincense'], ['oliban', 'Frankincense'],
+  ['myrrhe', 'Myrrh'], ['labdanum', 'Labdanum'], ['ciste', 'Cistus ladanifer'], ['benjoin', 'Benzoin resin'],
+  ['benzoin', 'Benzoin resin'], ['styrax', 'Liquidambar orientalis'], ['elemi', 'Canarium luzonicum'],
+  ['opoponax', 'Commiphora guidottii'], ['resine', 'Resin'], ['resin', 'Resin'], ['baume', 'Balsam of Peru'],
+  ['mousse de chene', 'Evernia prunastri'], ['oakmoss', 'Evernia prunastri'], ['mousse', 'Moss'], ['moss', 'Moss'],
+  ['musc', 'Musk'], ['musk', 'Musk'], ['cuir', 'Leather'], ['leather', 'Leather'], ['daim', 'Suede'], ['suede', 'Suede'],
+  ['castoreum', 'Castoreum'], ['civette', 'African civet'], ['tabac', 'Tobacco'], ['tobacco', 'Tobacco'],
+  ['menthe', 'Mentha × piperita'], ['mint', 'Mentha × piperita'], ['basilic', 'Basil'], ['basil', 'Basil'],
+  ['romarin', 'Rosemary'], ['rosemary', 'Rosemary'], ['sauge', 'Salvia sclarea'], ['sage', 'Salvia sclarea'],
+  ['thym', 'Thymus vulgaris'], ['thyme', 'Thymus vulgaris'], ['estragon', 'Tarragon'], ['armoise', 'Artemisia vulgaris'],
+  ['absinthe', 'Artemisia absinthium'], ['galbanum', 'Galbanum'], ['feuille de violette', 'Viola odorata'],
+  ['feuille de figuier', 'Common fig'], ['figuier', 'Common fig'], ['feuille', 'Leaf'], ['leaf', 'Leaf'],
+  ['herbe', 'Poaceae'], ['grass', 'Poaceae'], ['concombre', 'Cucumber'], ['cucumber', 'Cucumber'],
+  ['algue', 'Seaweed'], ['marin', 'Ocean'], ['marine', 'Ocean'], ['mer', 'Sea'], ['aquat', 'Water'], ['eau', 'Water'],
+  ['sel', 'Sea salt'], ['salt', 'Sea salt'], ['ozon', 'Sky'], ['menthol', 'Menthol'], ['aldehyde', 'Aldehyde'],
+  ['coton', 'Cotton'], ['cotton', 'Cotton'], ['cachemire', 'Cashmere wool'], ['cashmere', 'Cashmere wool'],
+  ['cashmeran', 'Cashmere wool'], ['fumee', 'Smoke'], ['smoke', 'Smoke'], ['terre', 'Soil'], ['earth', 'Soil'],
+  ['davana', 'Artemisia pallens'], ['carotte', 'Carrot'], ['celeri', 'Celery'], ['laurier', 'Laurus nobilis'],
+  ['tomate', 'Tomato'], ['poudr', 'Face powder'], ['riz', 'Rice'], ['bois', 'Wood'], ['wood', 'Wood'],
+  ['fleur', 'Flower'], ['flower', 'Flower'], ['floral', 'Flower'], ['fruit', 'Fruit'], ['epice', 'Spice'], ['spice', 'Spice'],
+];
+
+/** Titre de l'article Wikipédia illustrant la note, ou null. */
+export function noteImageTitle(name) {
+  const n = normalize(name).replace(/œ/g, 'oe');
+  for (const [key, title] of IMG) {
+    // Mots courts : mot entier seulement (« pin » ≠ « pink », « the » ≠ « theobroma »).
+    if (key.length <= 4 ? new RegExp(`(^|[^a-z])${key}([^a-z]|$)`).test(n) : n.includes(key)) return title;
+  }
+  return null;
+}
+
+const imgCache = new Map();
+const STORE = 'fragnance.img.';
+
+/** URL d'une photo (vignette Wikipédia) ; mémorisée sur le téléphone. */
+export function noteImageUrl(title) {
+  if (!title) return Promise.resolve(null);
+  if (imgCache.has(title)) return imgCache.get(title);
+  let saved = null;
+  try { saved = localStorage.getItem(STORE + title); } catch { /* indisponible */ }
+  const p = saved !== null ? Promise.resolve(saved || null)
+    : fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, '_'))}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        const t = j && (j.thumbnail || j.originalimage);
+        const url = t ? t.source : '';
+        try { localStorage.setItem(STORE + title, url); } catch { /* plein */ }
+        return url || null;
+      })
+      .catch(() => { imgCache.delete(title); return null; });
+  imgCache.set(title, p);
+  return p;
+}
+
 const LAYER_COLORS = { top: '#f4d35e', heart: '#ef8fa6', base: '#b98a5e' };
 
 export function normalize(s) {
