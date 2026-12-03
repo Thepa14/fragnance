@@ -1,5 +1,5 @@
 // Service worker minimal : réseau d'abord, cache en secours (l'app s'ouvre hors-ligne).
-const CACHE = 'fragnance-v5';
+const CACHE = 'fragnance-v6';
 const PHOTOS = 'fragnance-photos'; // photos des notes : gardées d'une version à l'autre
 const SHELL = ['./', 'index.html', 'css/style.css', 'js/app.js', 'js/detector.js', 'js/identify.js',
   'js/notes.js', 'js/perfumes.js', 'js/tracker.js', 'js/bigdb.js', 'manifest.webmanifest', 'icons/icon.svg'];

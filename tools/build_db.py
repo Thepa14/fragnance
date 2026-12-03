@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """Construit data/perfumes-db.json, la grande base hors-ligne de l'application.
 
-Deux sources, fusionnées :
-  1. Fragrantica — export Kaggle « Fragrantica.com Fragrance Dataset » (fra_cleaned.csv, ~24 000 parfums,
-     avec les 5 accords principaux classés par force) ;
-  2. Parfumo — jeu de données publié par TidyTuesday (2024-12-10, ~59 000 fiches dont ~31 000 avec pyramide).
-Un parfum présent dans les deux sources est pris chez Fragrantica.
+Quatre sources, fusionnées par ordre de priorité :
+  1. Fragrantica avec la force de chaque note (perfumes_actual.csv, ~33 000 parfums, dépôt
+     aStyxxx/dataset_Fragrantica_perfumes) : « Rose:100|Violette:9 » = intensités réelles votées ;
+  2. Fragrantica, descriptions (fra_perfumes.csv, ~70 000 fiches, dépôt abdullah-makhokhar/fragrance-generator) ;
+  3. Fragrantica, export Kaggle (fra_cleaned.csv, ~24 000 parfums, 5 accords classés) ;
+  4. Parfumo — jeu de données publié par TidyTuesday (2024-12-10).
+Un parfum présent dans plusieurs sources est pris dans la première.
 
 Usage :
-    python3 tools/build_db.py [--fragrantica fra_cleaned.csv] [--parfumo parfumo_data_clean.csv]
+    python3 tools/build_db.py [--votes perfumes_actual.csv] [--desc fra_perfumes.csv]
+                              [--fragrantica fra_cleaned.csv] [--parfumo parfumo_data_clean.csv]
 Sans chemin, les fichiers sont téléchargés depuis GitHub.
 
 Ce que fait le script :
@@ -35,6 +38,8 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(__file__))
 from note_fr import translate  # noqa: E402
 
+VOTES_URL = ('https://raw.githubusercontent.com/aStyxxx/dataset_Fragrantica_perfumes/main/perfumes_actual.csv')
+DESC_URL = ('https://raw.githubusercontent.com/abdullah-makhokhar/fragrance-generator/main/data/fra_perfumes.csv')
 FRAGRANTICA_URL = ('https://raw.githubusercontent.com/leev75/Fragrance-Analytics-Dashboard-/main/fra_cleaned.csv')
 PARFUMO_URL = ('https://raw.githubusercontent.com/rfordatascience/tidytuesday/main/'
                'data/2024/2024-12-10/parfumo_data_clean.csv')
@@ -147,12 +152,32 @@ def estimate(note, layer, n_in_layer, position, ordered, accords):
     return score
 
 
+def strength_to_intensity(v):
+    """Force Fragrantica (0-100, relative à la note la plus votée) -> intensité 2-10."""
+    return max(1, min(10, round(2 + 8 * (v / 100) ** 0.5)))
+
+
+def clean_note(n):
+    return re.sub(r'\s*\(.*?\)', '', n).strip()  # « Agarwood (Oud) » -> « Agarwood »
+
+
 def to_layers(entry):
     """Notes anglaises -> [[(note fr, intensité 1-10), ...] x 3], normalisées par parfum."""
+    if 'strengths' in entry:  # intensités réelles
+        out = []
+        for layer in entry['strengths']:
+            seen = {}
+            for n, v in layer:
+                fr = translate(clean_note(n))
+                inten = strength_to_intensity(v)
+                if fr not in seen or seen[fr] < inten:
+                    seen[fr] = inten
+            out.append(sorted(seen.items(), key=lambda x: -x[1]))
+        return out
     raw = []
     for li, lst in enumerate(entry['layers']):
         alpha = [x.lower() for x in lst] == sorted(x.lower() for x in lst)
-        raw.append([(translate(n), estimate(n, li, len(lst), i, not alpha, entry['accords']))
+        raw.append([(translate(clean_note(n)), estimate(n, li, len(lst), i, not alpha, entry['accords']))
                     for i, n in enumerate(lst)])
     top_score = max(v for layer in raw for _, v in layer)
     shift = max(0, 8 - top_score)  # la note la plus marquée vaut au moins 8
@@ -306,9 +331,7 @@ def load_fragrantica(data, brand_names, stats):
             if slug.endswith('-' + suffix) and rest and rest not in ('eau', 'l-eau') and not re.search(r'-(de|d|du)$|^(de|d)$', rest):
                 slug, conc = slug[: -len(suffix) - 1], short
                 break
-        compact = re.sub(r'[^a-z0-9]', '', norm(brand_slug))
-        brand = (brand_names.get(compact) or brand_names.get(re.sub(r'(london|paris|newyork|milano)$', '', compact))
-                 or pretty_slug(brand_slug))
+        brand = brand_names.get(brand_key(brand_slug)) or pretty_slug(brand_slug)
         try:
             pop = int(r['Rating Count'])
         except ValueError:
@@ -317,47 +340,182 @@ def load_fragrantica(data, brand_names, stats):
             'src': 'f', 'brand': brand, 'name': pretty_slug(slug), 'conc': conc, 'pop': pop,
             'layers': [[n.replace('lily-of-the-valley', 'lily of the valley') for n in lst] for lst in layers],
             'accords': [r[f'mainaccord{i}'].strip().lower() for i in range(1, 6) if r[f'mainaccord{i}'].strip()],
+            'id': frag_id(r['url']),
         })
+    return out
+
+
+def compact(s):
+    return re.sub(r'[^a-z0-9]', '', norm(s))
+
+
+BRAND_ALIAS = {'rabanne': 'pacorabanne'}  # marques renommées sur Fragrantica
+
+
+def brand_key(b):
+    c = compact(b)
+    c = re.sub(r'(london|paris|newyork|milano|perfumes|parfums|fragrances)$', '', c) or c
+    return BRAND_ALIAS.get(c, c)
+
+
+# Pyramide « plate » (notes sans étage) : répartie selon la nature de chaque note.
+FLAT_TOP = CITRUS | {'mint', 'peppermint', 'pepper', 'cardamom', 'ginger', 'aldehydes', 'neroli', 'petitgrain',
+                     'lavender', 'basil', 'cassis', 'blackcurrant', 'pear', 'apple', 'yuzu', 'juniper', 'water',
+                     'sea', 'marine', 'ozonic', 'cucumber', 'pineapple', 'grapefruit', 'mandarin', 'elemi'}
+FLAT_BASE = {'vanilla', 'musk', 'amber', 'ambergris', 'ambroxan', 'tonka', 'patchouli', 'oakmoss', 'moss', 'vetiver',
+             'cedar', 'sandalwood', 'agarwood', 'oud', 'leather', 'suede', 'benzoin', 'labdanum', 'incense',
+             'frankincense', 'myrrh', 'woods', 'woody', 'wood', 'guaiac', 'castoreum', 'civet', 'tobacco', 'resin',
+             'styrax', 'opoponax', 'cashmeran', 'birch', 'smoke', 'caramel', 'praline', 'cacao', 'chocolate',
+             'coffee', 'tolu', 'peru', 'balsam', 'cypriol', 'akigalawood', 'ambrette'}
+
+
+def split_flat(notes):
+    layers = [[], [], []]
+    for n, v in notes:
+        w = words_of(clean_note(n))
+        layers[0 if w & FLAT_TOP else (2 if w & FLAT_BASE else 1)].append((n, v))
+    return layers
+
+
+def parse_votes(field):
+    out = []
+    for part in (field or '').split('|'):
+        if ':' in part:
+            n, v = part.rsplit(':', 1)
+            try:
+                out.append((n.strip(), float(v)))
+            except ValueError:
+                pass
+    return out
+
+
+CONC_NAME = [(re.compile(r'\s+extrait de parfum$', re.I), 'Extrait'), (re.compile(r'\s+eau de parfum$', re.I), 'EDP'),
+             (re.compile(r'\s+eau de toilette$', re.I), 'EDT'), (re.compile(r'\s+eau de cologne$', re.I), 'EDC'),
+             (re.compile(r'\s+parfum$', re.I), 'Parfum'), (re.compile(r'\s+extrait$', re.I), 'Extrait')]
+
+
+def split_conc(name):
+    for rx, short in CONC_NAME:
+        m = rx.search(name)
+        if m and not re.search(r"\b(de|d'|l'|l|eau|le|la|les|son|mon|un)$", name[: m.start()].strip(), re.I) and m.start() > 0:
+            return name[: m.start()].strip(), short
+    return name, ''
+
+
+def frag_id(url):
+    m = re.search(r'-(\d+)\.html', url or '')
+    return m.group(1) if m else None
+
+
+def load_votes(data, stats):
+    """Fragrantica avec la force de chaque note."""
+    out = []
+    for r in csv.DictReader(io.StringIO(data.decode('utf-8'))):
+        if NON_PERFUME.search(r['name']):
+            stats['pas un parfum'] += 1
+            continue
+        layers = [parse_votes(r[k]) for k in ('notes_top', 'notes_middle', 'notes_base')]
+        flat = parse_votes(r['notes_flat'])
+        if flat:
+            extra = split_flat(flat)
+            layers = [a + b for a, b in zip(layers, extra)]
+        if sum(map(len, layers)) < 2:
+            stats['Fragrantica (votes) sans notes'] += 1
+            continue
+        name, conc = split_conc(r['name'].strip())
+        try:
+            pop = int(float(r['vote_count'] or 0))
+        except ValueError:
+            pop = 0
+        out.append({'src': 'v', 'brand': r['brand'].strip(), 'name': name, 'conc': conc, 'pop': pop,
+                    'strengths': layers, 'id': frag_id(r['url'])})
+    return out
+
+
+DESC_LAYER = re.compile(r'(top|middle|base) notes? (?:is|are) (.*?)(?:;|\.\s|\.$)', re.I)
+
+
+def load_desc(data, brand_names, stats):
+    """Fragrantica, notes extraites des descriptions (« Top notes are A, B and C; middle notes are… »)."""
+    out = []
+    for r in csv.DictReader(io.StringIO(data.decode('utf-8'))):
+        found = {m.group(1).lower(): m.group(2) for m in DESC_LAYER.finditer(r['Description'])}
+        layers = [[x.strip() for x in re.split(r',\s*|\s+and\s+', found.get(k, '')) if x.strip()]
+                  for k in ('top', 'middle', 'base')]
+        if sum(map(len, layers)) < 2:
+            stats['Fragrantica (descriptions) sans pyramide'] += 1
+            continue
+        m = re.search(r'/perfume/([^/]+)/(.+)-(\d+)\.html', r['url'])
+        if not m:
+            continue
+        brand_slug, slug = m.group(1).lower(), m.group(2).lower()
+        if NON_PERFUME.search(slug.replace('-', ' ')):
+            stats['pas un parfum'] += 1
+            continue
+        name, conc = split_conc(pretty_slug(slug))
+        brand = brand_names.get(brand_key(brand_slug)) or pretty_slug(brand_slug)
+        try:
+            pop = int((r['Rating Count'] or '0').replace(',', ''))
+        except ValueError:
+            pop = 0
+        accords = re.findall(r"'([^']+)'", r['Main Accords'])
+        out.append({'src': 'f', 'brand': brand, 'name': name, 'conc': conc, 'pop': pop,
+                    'layers': layers, 'accords': [a.lower() for a in accords], 'id': m.group(3)})
     return out
 
 
 # --------------------------------------------------------------------- main
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument('--votes')
+    ap.add_argument('--desc')
     ap.add_argument('--fragrantica')
     ap.add_argument('--parfumo')
     args = ap.parse_args()
 
     stats = collections.Counter()
+    votes = load_votes(fetch(args.votes, VOTES_URL), stats)
     parfumo = load_parfumo(fetch(args.parfumo, PARFUMO_URL), stats)
-    # Noms de marques avec accents et majuscules (« lancome » -> « Lancôme »).
+    # Noms de marques bien écrits (« maison-crivelli » -> « Maison Crivelli », « lancome » -> « Lancôme »).
     brand_names = {}
-    for e in parfumo:
-        brand_names.setdefault(re.sub(r'[^a-z0-9]', '', norm(e['brand'])), e['brand'])
+    for e in parfumo + votes:  # Parfumo d'abord : orthographe soignée (« Viktor & Rolf », accents)
+        brand_names.setdefault(brand_key(e['brand']), e['brand'])
+    for e in votes + parfumo:  # même marque écrite autrement : une seule orthographe
+        e['brand'] = brand_names[brand_key(e['brand'])]
+    desc = load_desc(fetch(args.desc, DESC_URL), brand_names, stats)
     fragrantica = load_fragrantica(fetch(args.fragrantica, FRAGRANTICA_URL), brand_names, stats)
 
-    # Même parfum des deux côtés : on garde la fiche Fragrantica, avec le nom Parfumo (accents, apostrophes).
     def exact(e):
-        return re.sub(r'[^a-z0-9]', '', norm(e['brand'])), re.sub(r'[^a-z0-9]', '', norm(e['name']))
+        return brand_key(e['brand']), compact(e['name'])
 
     def same(e):  # « Eau Sauvage Parfum » (Parfumo) = « Eau Sauvage » + Parfum (Fragrantica)
         b, name = exact(e)
-        return b, re.sub(r'(eaudeparfum|eaudetoilette|eaudecologne|parfum|cologne|extrait|intense)$', '', name) or name
+        name = re.sub(r'(eaudeparfum|eaudetoilette|eaudecologne|parfum|cologne|extrait|intense)$', '', name) or name
+        return b, name, e['conc'] if e['src'] != 'p' else ''
 
-    parfumo_names = {}
-    for e in parfumo:
-        parfumo_names.setdefault(exact(e), e['name'])
-    frag_keys = set()
-    for e in fragrantica:
-        e['name'] = parfumo_names.get(exact(e), e['name'])
-        frag_keys.add(same(e))
+    # Noms bien écrits (accents, apostrophes) pour les fiches tirées d'une adresse web.
+    nice = {}
+    for e in parfumo + votes:  # Parfumo d'abord : « La Vie est Belle » plutôt que « La Vie Est Belle »
+        nice.setdefault(exact(e), e['name'])
+    for e in votes + desc + fragrantica:
+        e['name'] = nice.get(exact(e), e['name'])
 
-    merged = list(fragrantica)
-    for e in parfumo:
-        if same(e) in frag_keys:
-            stats['Parfumo déjà dans Fragrantica'] += 1
-            continue
-        merged.append(e)
+    merged, ids, keys = [], set(), set()
+    for group, label in ((votes, 'votes'), (desc, 'descriptions'), (fragrantica, 'Kaggle'), (parfumo, 'Parfumo')):
+        for e in group:
+            k = same(e)
+            if (e.get('id') and e['id'] in ids) or k in keys:
+                stats[f'{label} : déjà présent'] += 1
+                continue
+            if e.get('id'):
+                ids.add(e['id'])
+            keys.add(k)
+            merged.append(e)
+    # Parfumo n'a pas de concentration fiable dans le nom : doublon si le nom de base existe déjà.
+    base_names = {same(e)[:2] for e in merged if e['src'] != 'p'}
+    before = len(merged)
+    merged = [e for e in merged if e['src'] != 'p' or same(e)[:2] not in base_names]
+    stats['Parfumo : déjà présent'] += before - len(merged)
 
     best = {}
     for e in merged:
@@ -379,8 +537,7 @@ def main():
 
     data = {
         'v': 2,
-        'sources': {'f': 'Fragrantica (export Kaggle « Fragrantica.com Fragrance Dataset »)',
-                    'p': 'Parfumo (TidyTuesday 2024-12-10)'},
+        'sources': {'v': 'Fragrantica (intensités votées)', 'f': 'Fragrantica', 'p': 'Parfumo (TidyTuesday 2024-12-10)'},
         'brands': brands,
         'notes': notes,
         # [marque, nom, concentration, popularité, tête, cœur, fond, source]
@@ -392,7 +549,8 @@ def main():
         json.dump(data, f, ensure_ascii=False, separators=(',', ':'))
 
     by_src = collections.Counter(p['src'] for p in perfumes)
-    print(f"{len(perfumes)} parfums (Fragrantica {by_src['f']}, Parfumo {by_src['p']}), {len(brands)} marques, "
+    print(f"{len(perfumes)} parfums (Fragrantica votes {by_src['v']}, Fragrantica {by_src['f']}, Parfumo {by_src['p']}), "
+          f"{len(brands)} marques, "
           f"{len(notes)} notes -> {os.path.relpath(OUT)} ({os.path.getsize(OUT) / 1e6:.1f} Mo)")
     print('Écartés :', dict(stats))
 

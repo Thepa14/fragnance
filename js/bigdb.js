@@ -1,4 +1,4 @@
-// Grande base hors-ligne (~40 000 parfums Fragrantica + Parfumo, générée par tools/build_db.py).
+// Grande base hors-ligne (~70 000 parfums Fragrantica + Parfumo, générée par tools/build_db.py).
 // Chargée à la demande, puis gardée en cache par le service worker.
 //  - matchText(texte lu sur l'étiquette) -> meilleur parfum ou null
 //  - search(saisie de l'utilisateur)      -> liste de suggestions
@@ -159,7 +159,11 @@ function concOf(words) {
 export function matchText(text) {
   if (!db) return null;
   // Mots de 1-2 lettres : surtout du bruit d'OCR (« ve », « ay »), sauf les numéros (« n°5 », « 212 »).
-  const words = expandWords(tokenize(text).filter((w) => w.length >= 3 || /\d/.test(w)));
+  const toks = tokenize(text);
+  // L'OCR coupe parfois un mot en deux (« RAB ANNE ») : on essaie aussi les paires recollées.
+  const glued = toks.slice(1).map((t, i) => toks[i] + t).filter((w) => w.length >= 6
+    && (db.nameIndex.has(w) || db.brandIndex.has(w)));
+  const words = expandWords([...toks.filter((w) => w.length >= 3 || /\d/.test(w)), ...glued]);
   const brandsHit = brandsMatched(words);
   const conc = concOf(words);
   let best = null, bestScore = 0;
@@ -173,7 +177,9 @@ export function matchText(text) {
   // Sans la marque, on exige un nom vraiment distinctif.
   const brandOk = (brandsHit.get(best.brandIdx) || 0) >= 0.9;
   const nameWeight = best.keyTokens.filter((t) => words.has(t)).reduce((a, t) => a + idf(t), 0);
-  if (!brandOk && nameWeight < 9) return null;
+  // Sans marque : un nom rare ET assez long (un petit mot comme « Anne » se lit dans n'importe quel bruit).
+  const nameChars = best.keyTokens.filter((t) => words.has(t)).join('').length;
+  if (!brandOk && (nameWeight < 9 || nameChars < 6)) return null;
   if (brandOk && best.keyTokens.length && nameWeight < 2) return null;
   return toPerfume(best);
 }
@@ -222,7 +228,7 @@ function decodeLayer(s) {
   });
 }
 
-const SOURCE = { f: 'Base Fragrantica', p: 'Base Parfumo' };
+const SOURCE = { v: 'Base Fragrantica', f: 'Base Fragrantica', p: 'Base Parfumo' };
 
 function toPerfume(it) {
   return {
